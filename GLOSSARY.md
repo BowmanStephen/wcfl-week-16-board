@@ -1,0 +1,31 @@
+# Glossary
+
+The words this board uses. A word is added here once it's settled. What each one means goes here, not how it's built.
+
+## Units
+
+**Unit**: What a pick is worth if it wins. A unit isn't money.
+
+**Lock**: A pick worth 2 units.
+
+**Mortal lock**: A pick worth 3 units.
+
+**Super mortal lock**: A pick worth 5 units. You get one a season.
+
+**Legal card**: Exactly ten units, one pick per game, in one of three mixes:
+
+- Two locks: 2-2 and six 1s, 8 games
+- Mortal lock: 3-2 and five 1s, 7 games
+- Super mortal lock: a 5 and five 1s, 6 games
+
+Nine units isn't a legal card, and neither is ten in any other mix.
+
+## Results
+
+**Win**: Your side covers the number. You earn the pick's units.
+
+**Loss**: Your side doesn't cover. You earn 0. Nothing is taken away.
+
+**Push**: The game lands exactly on a whole number, such as +3 when your side loses by 3. You earn 0, and the units are used up. You can't move them to another game.
+
+**Void**: A pick that doesn't count, such as one on a canceled game. You earn 0. The units stay used unless the commissioner approves a replacement.
