@@ -136,3 +136,64 @@ test('a plan leaves a legal card alone, and always ends at ten', () => {
     assert.ok(p.add.length <= open);
   }
 });
+
+// What counts as a pick. A save holds the team, and separately the details you added to it.
+const teams = ['CAR', 'PIT'];
+const plain = { side: 'CAR', units: null, reason: '', number: null, at: null };
+
+test('a side you took is a pick, whatever else is saved with it', () => {
+  assert.deepEqual(Rules.readPick('CAR', undefined, teams), plain);
+  assert.deepEqual(Rules.readPick('CAR', { side: 'CAR', units: 3, reason: 'Right side of 3', number: -2.5, at: 5 }, teams), { side: 'CAR', units: 3, reason: 'Right side of 3', number: -2.5, at: 5 });
+});
+
+test('no side, or a team that is not in the game, is no pick', () => {
+  for (const side of [undefined, null, '', 'KC', 7]) assert.equal(Rules.readPick(side, undefined, teams), null);
+});
+
+test('details that are damaged, or belong to the other side, are left out', () => {
+  for (const more of [7, null, 'x', { side: 'PIT', units: 3 }, { side: 'CAR', units: 4, reason: 9, number: '-2.5', at: 3 }]) assert.deepEqual(Rules.readPick('CAR', more, teams), plain);
+  assert.equal(Rules.readPick('CAR', { side: 'CAR', reason: 'x'.repeat(200) }, teams).reason.length, 140);
+});
+
+test("a forgotten pick stays forgotten, unless it's in", () => {
+  assert.equal(Rules.readPick('CAR', { side: 'CAR', forgot: true }, teams).forgot, true);
+  assert.equal('forgot' in Rules.readPick('CAR', { side: 'CAR', forgot: true, number: -2.5 }, teams), false);
+  assert.equal(Rules.stage({ number: null, forgot: true }, { started: true }), 'missed');
+});
+
+// When a number locks.
+test('a number follows Splash until the pick is in, then holds', () => {
+  assert.equal(Rules.numberOf(plain, -2.5), -2.5);
+  assert.equal(Rules.numberOf(plain, -3), -3);
+  assert.equal(Rules.numberOf({ ...plain, number: -2.5 }, -3), -2.5);
+  assert.equal(Rules.numberOf({ ...plain, number: 0 }, -3), 0);
+  assert.equal(Rules.numberOf(null, -3), -3);
+});
+
+// How a grade is worked out.
+test('a pick is graded on its own number, not where Splash went', () => {
+  const score = final(17, 20), at = (pick, splash) => Rules.grade({ side: 'away', number: Rules.numberOf(pick, splash) }, score).state;
+  assert.equal(at({ ...plain, number: -2.5 }, -3.5), 'won');
+  assert.equal(at({ ...plain, number: -3 }, -2.5), 'push');
+  assert.equal(at({ ...plain, number: -3.5 }, -2.5), 'lost');
+});
+
+test('the first pick listed is the one that changes', () => {
+  assert.deepEqual(Rules.plan([], [3, 1, 1, 1, 1, 1, 1], 9, true), { change: [[1, 2]], add: [] });
+  assert.deepEqual(Rules.plan([3], [3, 1, 1, 1, 1, 1], 0, true), { change: [[0, 2]], add: [] });
+});
+
+test('the headline is the most urgent thing that is true', () => {
+  const at = o => Rules.headline({ in: [], out: [], open: 9, superUsed: true, ...o });
+  assert.equal(at({}), 'empty');
+  assert.equal(at({ out: [2, 1] }), 'under');
+  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1] }), 'ten');
+  assert.equal(at({ in: [3, 2, 1, 1, 1, 1, 1] }), 'done');
+  assert.equal(at({ out: [3, 3, 1, 1, 1, 1, 1] }), 'over');
+  assert.equal(at({ out: [3, 1, 1, 1, 1, 1, 1] }), 'mix');
+  assert.equal(at({ in: [1, 1, 1, 1, 1], out: [1], open: 1 }), 'few');
+  assert.equal(at({ in: [1, 1], open: 2 }), 'dead');
+  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], missed: 1 }), 'missed');
+  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], missed: 1, minutes: 60 }), 'hour');
+  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], minutes: 61 }), 'ten');
+});

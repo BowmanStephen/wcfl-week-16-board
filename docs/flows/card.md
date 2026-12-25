@@ -2,7 +2,7 @@
 
 What the card can say about your week, and the one thing to do about it. The words are in [GLOSSARY.md](../../GLOSSARY.md). The sums are in `rules.js`, tested in `tests/rules.test.js`.
 
-This is the model from the click-through prototype. The live board differs in the places listed at the end.
+`Rules.headline` picks the state and `card.js` shows it. `node tests/states.js` checks each one and takes its picture, and the pictures are in [card/](card/).
 
 ## Card states
 
@@ -15,7 +15,7 @@ More than one can be true. The headline is the first one that is true in this or
 | 3. Over ten | How many units over | Make a pick smaller, or drop one | The units come back to ten or under |
 | 4. Wrong mix | Your units, and that no legal card has these sizes | Make the one size change it names | The sizes fit a legal card again |
 | 5. Too few games at these sizes | Units left, open games left, and the bigger sizes that still get there | Size up the pick it names | The sizes fit, a pick goes in, or another game kicks off |
-| 6. Can't reach ten | Your units, and that no legal card is left | Put in what you have, if Splash takes it | Nothing, unless a missed pick turns out to be in |
+| 6. Can't reach ten | Your units, and that no legal card is left | Put in the picks you still have, if Splash takes them. None if they're all in | Nothing, unless a missed pick turns out to be in |
 | 7. Empty | Nothing on your card, and the board's leans | Take the leans | You take a side |
 | 8. Under ten | Units used, units left, and the sizes that would finish it | Take the next lean or size one up | You reach ten, or games run out |
 | 9. Exactly ten | A legal card, and how many picks still have to go in | Put them in on Splash, then mark them in | All of them are in, or a kickoff is under an hour away |
@@ -50,13 +50,12 @@ A pick with no size counts as not on the card yet. It has to be sized before it 
 - **Canceled.** The pick is void and earns 0. The units stay used.
 - **Postponed.** The pick waits while the game stays in the same contest week. If it moves outside the week, it's void.
 
-## What the live board can't show
+## What the board can't show
 
-1. **Too few games at these sizes.** It says "This card can't reach ten", even when making a pick bigger would still get there. With six 1s, one of them not in, and one game left, making it a 3 and adding a 2 is legal.
-2. **Forgotten.** A missed pick can only be told "It was in". If you did forget it, the Missed note stays for the rest of the week.
-3. **One headline.** The unit count, the last-hour warning and the missed notes stack up. Nothing says which one comes first.
-4. **Void and postponed.** Nothing on the page can mark a game as canceled or moved, so its pick stays live with no score.
-5. **Over ten.** Left out on purpose, because the card is blocked at ten. Only a damaged or older save could show it.
+1. **Void and postponed.** Nothing on the page can mark a game as canceled or moved, so its pick stays live with no score.
+2. **Over ten.** The card is blocked at ten, so only a damaged or older save shows it.
+
+In the code, a forgotten pick is a missed one with `forgot` set.
 
 ## Not settled
 

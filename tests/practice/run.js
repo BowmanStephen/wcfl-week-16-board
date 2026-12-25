@@ -167,7 +167,7 @@ async function check(page, { expect }, problems) {
     stakes: document.querySelector('.stakes')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
     yours: [...document.querySelectorAll('#list h2')].filter(h => h.innerText == 'Your live picks').flatMap(h => { const l = []; for (let a = h.nextElementSibling; a?.matches('article'); a = a.nextElementSibling) l.push(a.querySelector('.rt').innerText.replace(/\s+/g, ' ').trim()); return l }),
     lists: [...document.querySelectorAll('#list h2, #list article')].reduce((l, e) => (e.matches('h2') ? l.push([e.innerText, 0]) : l.at(-1)[1]++, l), []),
-    alerts: [...document.querySelectorAll('.al')].map(a => a.innerText).join(' '),
+    alerts: [...document.querySelectorAll('.al, .hl')].map(a => a.innerText).join(' '),
     tiles: Object.fromEntries([...document.querySelectorAll('.unit, .li')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
   }));
   const says = (what, text, want) => text?.includes(want) || problems.push(`${what} should say "${want}" but says "${(text ?? 'nothing').replace(/\s+/g, ' ')}"`);

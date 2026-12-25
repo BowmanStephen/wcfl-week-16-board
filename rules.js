@@ -6,6 +6,20 @@ const Rules = {
   // The only ways to spend ten units.
   MIXES: [[2, 2, 1, 1, 1, 1, 1, 1], [3, 2, 1, 1, 1, 1, 1], [5, 1, 1, 1, 1, 1]],
 
+  // What counts as a pick. A save holds the team you took, and `more` holds the details you added to that side.
+  // Anything damaged, or left over from the other side, reads as not set. A team that isn't in the game is no pick.
+  readPick(side, more, teams) {
+    if (!teams.includes(side)) return null;
+    const m = more && more.side == side ? more : {}, number = Number.isFinite(m.number) ? m.number : null;
+    return {
+      side, units: Rules.SIZES.includes(m.units) ? m.units : null, reason: typeof m.reason == 'string' ? m.reason.slice(0, 140) : '',
+      number, at: number != null && Number.isFinite(m.at) ? m.at : null, ...(m.forgot === true && number == null ? { forgot: true } : {}),
+    };
+  },
+
+  // When a number locks. A pick follows Splash until it's in, and after that it keeps the number it went in at.
+  numberOf: (pick, splash) => pick?.number ?? splash,
+
   // Where a pick is in its week. `pick` is null, or {number}, which is null until the pick is in on Splash.
   stage(pick, { started, final, off }) {
     if (!pick) return started ? 'none' : 'lean';
@@ -34,6 +48,7 @@ const Rules = {
 
   // The nearest legal card when some sizes are settled and others can still change. `kept` are the sizes of picks that are in,
   // `free` the sizes of picks that aren't (null if they have none), and `open` the games with no pick.
+  // List `free` with the ones you like most first, because those change first.
   // `change` lists [index in free, new size], where null means drop it, and `add` the sizes still to be taken. Null if no legal card is left.
   plan(kept, free, open, superUsed = false) {
     let best = null;
@@ -41,7 +56,7 @@ const Rules = {
       if (superUsed && m[0] == 5) continue;
       const slots = [...m], take = u => { const i = slots.indexOf(u); return i < 0 ? null : slots.splice(i, 1)[0] };
       if (!kept.every(take) || slots.length > free.length + open) continue;
-      const to = free.map(take);
+      const to = [...free].reverse().map(take).reverse(); // where any of several could change, the first one does
       free.forEach((_, i) => { to[i] ??= slots.shift() ?? null });
       const change = to.map((u, i) => [i, u]).filter(([i, u]) => u != free[i]);
       const cost = change.length + change.filter(([, u]) => !u).length + slots.length / 10
@@ -49,6 +64,18 @@ const Rules = {
       if (!best || cost < best.cost) best = { cost, change, add: slots };
     }
     return best && { change: best.change, add: best.add };
+  },
+
+  // The one thing to say first about a card. A kickoff can't wait, so it comes before a missed pick, and both come before the units.
+  // `minutes` is how long until the next pick that isn't in kicks off. The states are described in docs/flows/card.md.
+  headline({ in: kept, out, open, superUsed, missed = 0, minutes = Infinity }) {
+    if (minutes <= 60) return 'hour';
+    if (missed) return 'missed';
+    const { state } = Rules.card([...kept, ...out], open, superUsed);
+    if (state == 'complete') return out.length ? 'ten' : 'done';
+    if (state == 'over') return 'over';
+    if (!Rules.plan(kept, out, open, superUsed)) return 'dead';
+    return state == 'short' ? 'few' : state;
   },
 
   // The contest number for one side, given the home team's.

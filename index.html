@@ -178,11 +178,20 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 .mk.covering{background:var(--k);color:var(--c);box-shadow:none}.mk.won{background:var(--tx);color:var(--card);box-shadow:none}
 @media(max-width:640px){.unit.on .wide{font-size:min(10.2vw,42px)}.unit.u2.on .wide{font-size:min(22vw,92px)}}
 @media(max-width:359px){.side .nm{flex-basis:0}.cov{grid-template-columns:repeat(3,auto);gap:4px 12px}.cov .wide{font-size:23px}}
+/* The headline on Card: the next thing to do */
+.hl{display:grid;gap:12px;margin:0 0 12px;padding:16px;border-radius:var(--r);background:var(--card)}.hl h2{margin:0;font-size:21px}.hl .ht p{color:var(--mu);font-size:15px}.hl.hot{box-shadow:inset 0 0 0 3px light-dark(#b3260b,#ffb39c)}.hl.hot h2{color:light-dark(#b3260b,#ffb39c)}
+.hl .go,.hl .gh{min-height:52px;padding:0 24px;border-radius:99px;border:0;background:var(--tx);color:var(--bg);font-size:17px;font-weight:700}.hl .gh{background:none;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}.hl button:disabled{background:none;color:var(--mu);box-shadow:inset 0 0 0 1.5px var(--ln);cursor:default}.hl .take{margin:0}.hl .lk{justify-self:start}
+.hl .cov{margin:10px 0 0;grid-template-columns:repeat(3,auto);justify-content:start}.hl .cov .wide{font-size:26px}
+.pt{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--c);color:var(--k);box-shadow:inset 0 0 0 1px var(--hair)}.pt p{min-width:0}.pt b{display:block;font-size:20px;line-height:1.2}.pt small{display:block;font-size:14px;line-height:1.35}.pt>.wide{font-size:40px;white-space:nowrap}.pt .u{grid-column:3;justify-self:end;font-size:14px;font-weight:650}.pt .disc{grid-row:span 2}.pt.none{background:var(--sunk);color:var(--tx)}
+.li.ms1{grid-template-columns:minmax(0,1fr) auto}
+/* One solid button on the Card at a time: the headline's. The rest wait their turn. */
+.hl:has(.go) .take button{background:none;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}.sl .inb:not(.on,.gh,:disabled){background:var(--sunk);color:var(--tx)}
+@media(max-width:799px){.hl .take button{width:100%;min-height:52px;font-size:17px}}
+@media(min-width:800px){.hl{grid-template-columns:auto auto 1fr;align-items:center}.hl .ht,.hl .pt,.hl .hw{grid-column:1/-1}.hl:has(.pt):not(:has(.hw)){grid-template-columns:minmax(0,1fr) auto auto}.hl:has(.pt):not(:has(.hw)) .pt{grid-column:1}.hl .take button{min-height:52px;font-size:17px}.hl .cov{grid-template-columns:repeat(3,auto)}}
 /* The slip: one line per pick */
 .meter{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:center;margin-bottom:18px}.meter .wide{font-size:56px;grid-row:span 2}.meter .wide small{font-size:18px;font-stretch:100%;letter-spacing:0;font-weight:600}
 .ten{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;align-self:end}.ten i{height:18px;border-radius:5px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(128 128 128/.45);opacity:.5}.ten .in{opacity:1}.ten .no{background:none;opacity:1;box-shadow:inset 0 0 0 1.5px var(--ln)}.ms{font-size:15px;font-weight:600;align-self:start}
-.al{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 8px;padding:10px 16px;min-height:52px;border-radius:var(--r);background:var(--card)}.al.hot{background:light-dark(#b3260b,#ffb39c);color:light-dark(#fff,#2b0a02)}.al button{min-height:44px;margin-left:auto;padding:0 18px;border-radius:99px;border:0;background:var(--tx);color:var(--bg);font-weight:700}
-.al.q{min-height:44px;padding:0 0 0 2px;background:none}.al .acts{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}.al .acts button{margin:0}.al .gh{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}.meter.q .ms{font-weight:450;color:var(--mu)}
+.al{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 8px;padding:10px 16px;min-height:52px;border-radius:var(--r);background:var(--card)}.al button{min-height:44px;margin-left:auto;padding:0 18px;border-radius:99px;border:0;background:var(--tx);color:var(--bg);font-weight:700}
 #next.hot{color:light-dark(#b3260b,#ffb39c)}#next.hot .mu{color:inherit;font-weight:650}
 .sl{background:var(--card);border-radius:var(--r);padding:4px 16px}
 .li{display:grid;grid-template-columns:minmax(230px,1.1fr) 196px 124px minmax(0,1fr) 44px;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}.li:last-child{border:0}.li.sh{grid-template-columns:minmax(230px,1.1fr) 196px 124px minmax(0,1fr)}
@@ -198,7 +207,7 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 .unit.ln:not(.end){background:var(--card);color:var(--tx);box-shadow:inset 0 0 0 2px var(--c2)}.unit.ln .mk.covering{background:var(--tx);color:var(--card)}
 .side.miss[aria-pressed=true]{background:var(--sunk);color:var(--tx);box-shadow:inset 0 0 0 2px var(--c2)}.side.miss[aria-pressed=true] small{color:var(--mu)}
 #ck:focus-visible{outline-color:currentColor;outline-offset:-6px}#ck{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:0;background:none;color:inherit;font-weight:700;box-shadow:inset 0 0 0 1.5px currentColor}
-@media(max-width:960px){.li,.li.sh{grid-template-columns:minmax(0,1fr) 112px}.li>.who2,.li .rs{grid-column:1/-1}.li>.who2{grid-row:1}.li:has(.dx)>.who2{padding-right:48px}.li .dx{grid-column:2;grid-row:1;justify-self:end}.li.le{grid-template-columns:minmax(0,1fr) 112px 112px}}
+@media(max-width:960px){.li,.li.sh{grid-template-columns:minmax(0,1fr) 112px}.li>.who2,.li .rs{grid-column:1/-1}.li>.who2{grid-row:1}.li.ms1{grid-template-columns:minmax(0,1fr) auto}.li.ms1>.who2{grid-column:1;padding-right:0}.li:has(.dx)>.who2{padding-right:48px}.li .dx{grid-column:2;grid-row:1;justify-self:end}.li.le{grid-template-columns:minmax(0,1fr) 112px 112px}}
 @media(max-width:355px){.li,.li.le{grid-template-columns:1fr 1fr}.li>.sz,.li>.nu,.li:not(.le)>.inb,.li.le>.lu{grid-column:1/-1}}
 @media(max-width:640px){.meter .wide{font-size:44px}.meter{gap:4px 14px}.sl{padding:2px 12px}.row .age{display:none}.row>span:first-child{white-space:nowrap}}
 @media(prefers-reduced-motion:no-preference){.in .unit,.in article,.in .rows,.in .lead button{animation:up .32s both cubic-bezier(.2,.7,.2,1)}.in>*:nth-child(3){animation-delay:.05s}.units .unit:nth-child(n){animation-delay:calc(var(--i)*28ms)}@keyframes up{from{opacity:0;transform:translateY(10px)}}}
@@ -217,6 +226,7 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 <section><h2>What this can't tell you</h2><p>The test uses opening and late lines recorded by Prediction Tracker, not your contest's lines. Even a real 53% edge loses often over a single week.</p></section></div></template>
 <div id="slip" hidden><div><p id="txt" aria-live="polite"></p><button id="ck" hidden></button><button id="cp" aria-describedby="txt">Copy picks</button></div></div>
 <script src="rules.js"></script>
+<script src="parts.js"></script>
 <script src="card.js"></script>
 <script src="sync.js"></script>
 <script>
@@ -392,14 +402,16 @@ e.preventDefault();probe(c,g,s,Math.max(0,Math.min(n,to)))});
 document.addEventListener('error',e=>{const d=e.target.closest?.('.disc');if(d)lost.add(d.dataset.ab),d.textContent=d.dataset.ab},true);
 
 // One game
-const lane=(n,x)=>{const w=Math.min(6,Math.abs(x))/6*50;return `<div class="lane"><span>${n}</span><div class="tr" aria-hidden="true">${Math.abs(x)<.05?'':`<i class="${x>0?'up':'dn'}" style="${x>0?'left':'right'}:50%;width:${w}%"></i>`}</div><span>${Math.abs(x)<.05?'even':Math.abs(x).toFixed(1)+(x>0?' better':' worse')}</span></div>`};
+const lane=(n,x)=>Parts.gap({label:n,points:x});
 // The sentence a game opens with: how the contest number compares with the market's.
 function gapLine(g){const t=focusTeam(g),num=numberOn(g,t),x=num-(t==g.h.ab?g.mk:-g.mk),n=Math.abs(x);
 return `<p class="gap"><b>${n<.05?'Same number as the market':`${n==.5?'Half a point':n==1?'1 point':n+' points'} ${x>0?'better':'worse'} than the market`}</b> <span class="mu">${E(team(g,t).nm)} ${sg(num)}, market ${sg(t==g.h.ab?g.mk:-g.mk)}${num==contestNumber(g,t)?'':`. Splash has moved to ${line(g,t)}, and the chances here use that`}</span></p>`}
 const lanes=(g,L)=>L.map(x=>lane(...x)).join('')+'<div class="lane lx" aria-hidden="true"><span></span><div class="tr"><span>Worse</span><span>Your number</span><span>Better</span></div><span>points</span></div>';
 const modelLanes=g=>{const t=focusTeam(g);return `<div class="ml" style="${tone(t)}"><p class="mu">${E(team(g,t).nm)} ${line(g,t)} against the models. They had no edge in testing.</p>${lanes(g,[['Models',edge(g,t,g.mod.avg)],['Top five',edge(g,t,g.mod.top)],['FPI',fpiEdge(g,t)]])}</div>`};
+// What the sportsbooks and both exchanges give a side to cover your number, each with when it's from.
+const prices=(g,t)=>[['Sportsbooks',bookCover(g,t),bookAt(g)],['Polymarket',pmCover(g,t),pmAge(g)],['Kalshi',preKx(g,t),kxAge(g)]].filter(x=>x[0]!='Kalshi'||x[1]!=null).map(([source,chance,age])=>Parts.price({source,chance,age})).join('');
 function read(g){const t=focusTeam(g);
-return `<div style="${tone(t)}"><div class="cov"><h3>${E(team(g,t).nm)} ${line(g,t)} to cover</h3><p><span class="wide">${pc(bookCover(g,t))}</span>${aged('Sportsbooks',bookAt(g))}</p><p><span class="wide v">${pc(pmCover(g,t))}</span>${aged('Polymarket',pmAge(g))}</p>${(k=>k==null?'':`<p><span class="wide v">${pc(k)}</span>${aged('Kalshi',kxAge(g))}</p>`)(preKx(g,t))}</div>
+return `<div style="${tone(t)}"><div class="cov"><h3>${E(team(g,t).nm)} ${line(g,t)} to cover</h3>${prices(g,t)}</div>
 ${against(g)?`<p class="mu sm" style="margin:-4px 0 12px">You're against the board. It leans ${E(team(g,leanOf(g)).nm)} ${line(g,leanOf(g))}, ${pc(bookCover(g,leanOf(g)))} to cover at the books.</p>`:''}${lanes(g,[['Market',edge(g,t,-g.mk)]])}</div>`}
 // A game under way or finished: score, whether the side is covering, and what both exchanges say now.
 function playing(g,st,split){const t=focusTeam(g),mine=entry(g),a=fresh(N.pmAt)?nowCover(g,t):null,b=RELAY&&fresh(N.kxAt)?kxCover(g,t):null;
@@ -482,7 +494,8 @@ const aged=(n,t)=>t?n+`<small>${t}</small>`:n;
 const at=t=>new Date(t).toLocaleTimeString('en-US',{...tz,hour:'numeric',minute:'2-digit'})+' ET';
 const feeds=()=>[['p','Polymarket',N.pmAt,M.stamp],['k','Kalshi',N.kxAt,KX_AT],['b','Sportsbooks',Math.max(0,...D.games.map(g=>g.bt||0)),D.stamp]].filter(x=>x[0]!='k'||onKalshi()).map(([c,n,t,s])=>`<span class="${t&&fresh(t)?'on':''}"><i class="${c}"></i>${n} ${t&&fresh(t)?'live':t?'as of '+at(t):'as of '+stampET(s)+' ET'}</span>`).join('');
 function next(){const w=waiting(),same=w.filter(g=>g.t==w[0].t),soon=w[0]&&minutesTo(w[0])<=60;$('#next').classList.toggle('hot',!!soon);
-const g=w[0]||D.games.filter(g=>!shutAt(g)).sort((a,b)=>new Date(a.t)-new Date(b.t))[0];if(!g)return'<span class="mu">Every game has closed.</span>';const m=Math.ceil((new Date(g.t)-Date.now())/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return `<span class="mu">${w[0]?`Put ${nameOf(g,myPick(g).side)}${same.length>1?` and ${same.length-1} more`:''} in within`:`${E(g.a.nm)} at ${E(g.h.nm)}${(n=>n?` and ${n} more close`:' closes')(D.games.filter(x=>x!=g&&x.t==g.t).length)} in`}</span><b class="wide">${d?d+'d ':''}${d||h?h+'h ':''}${m%60}m</b>`}
+const g=w[0]||D.games.filter(g=>!shutAt(g)).sort((a,b)=>new Date(a.t)-new Date(b.t))[0];if(!g)return Parts.kickoff();const n=D.games.filter(x=>x!=g&&x.t==g.t).length;
+return Parts.kickoff({minutes:minutesTo(g),says:w[0]?`Put ${nameOf(g,myPick(g).side)}${same.length>1?` and ${same.length-1} more`:''} in within`:`${E(g.a.nm)} at ${E(g.h.nm)}${n?` and ${n} more close`:' closes'} in`})}
 const moves=()=>`<p class="key" style="margin-top:16px"><span><i class="p"></i>NFL</span><span><i class="b"></i>College</span><span class="mu">Win rate, with 50% marked</span></p>${[['Half a point',.52,.524],['1 to 2.5 points',.553,.542],['3 points or more',.607,.583]].map(r=>{const x=v=>(v-.48)/.14*100;return `<div class="mv"><span>${r[0]}</span><div class="tk" aria-hidden="true"><s style="left:${x(Math.min(r[1],r[2]))}%;width:${Math.abs(x(r[1])-x(r[2]))}%"></s><u style="left:${x(.5)}%"></u><i class="b" style="left:${x(r[2])}%"></i><i class="p" style="left:${x(r[1])}%"></i></div><span class="sm">${pc(r[1])} and ${pc(r[2])}</span></div>`}).join('')}`;
 
 // Review: the week looked back on. An entry is a pick with a frozen number, graded on that number.
@@ -570,8 +583,7 @@ function edgeNote(L){const o=L.filter(old).length;return L.length?`<p class="mu"
 // A saved pick is two keys: pick:<game> is the team, as it always was, and more:<game> is everything else about it:
 // {side, units, reason, number, at, and forgot if you said a missed pick never went in}. number is the side's spread when it went in on Splash, and is null until then.
 // Won, lost and missed are worked out from these and the score, never saved.
-const readPick=(d,g)=>{const side=d['pick:'+g.id];if(side!=g.a.ab&&side!=g.h.ab)return null;const m=d['more:'+g.id],x=m&&m.side==side?m:{},num=Number.isFinite(x.number)?x.number:null;
-return{side,units:Rules.SIZES.includes(x.units)?x.units:null,reason:typeof x.reason=='string'?x.reason.slice(0,140):'',number:num,at:num!=null&&Number.isFinite(x.at)?x.at:null,...(x.forgot&&num==null?{forgot:true}:{})}};
+const readPick=(d,g)=>Rules.readPick(d['pick:'+g.id],d['more:'+g.id],[g.a.ab,g.h.ab]);
 const myPick=g=>readPick(P,g);
 // Going to the other side keeps the size. The reason and the number belonged to the old side, so they go.
 function setPick(d,g,change){const was=readPick(d,g)||{side:null,units:null,reason:'',number:null,at:null},now={...was,...change};
