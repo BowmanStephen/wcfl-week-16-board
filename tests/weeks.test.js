@@ -27,5 +27,12 @@ for (const id of weeks) test(`week ${id} is complete`, () => {
       assert.ok(w.history[g.id].c.some(r => r[0] == n), `${name} needs a price at ${n}`);
     }
   }
+  // A writer's score has to be filed under the side it covers with at the contest number.
+  for (const g of w.games) for (const p of g.picks) {
+    const s = /^\w+ (\d+), \w+ (\d+)$/.exec(p.s);
+    if (!s) continue;
+    const past = s[2] - s[1] + g.cs;
+    assert.equal(p.p, past == 0 ? 'Push' : past > 0 ? g.h.ab : g.a.ab, `${p.w} on ${g.a.ab} at ${g.h.ab}`);
+  }
   assert.ok(Object.keys(w.kalshi || {}).every(i => w.markets[i]?.k));
 });
