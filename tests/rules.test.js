@@ -116,3 +116,23 @@ test('staked units are won, live, to come, lost or pushed, and add up', () => {
   assert.equal(Object.values(got).reduce((a, b) => a + b), 10);
   assert.deepEqual(Rules.stakes([p('live', 'covering', null)]), { won: 0, live: 0, toCome: 0, lost: 0, pushed: 0 });
 });
+
+test('a bigger size can still finish a card that is out of games', () => {
+  // Five 1s in, a sixth that isn't, and one game left.
+  assert.deepEqual(Rules.plan([1, 1, 1, 1, 1], [1], 1), { change: [[0, 3]], add: [2] });
+  // With no game left, only the 5 gets there.
+  assert.deepEqual(Rules.plan([1, 1, 1, 1, 1], [1], 0), { change: [[0, 5]], add: [] });
+  assert.equal(Rules.plan([1, 1, 1, 1, 1], [1], 0, true), null);
+  assert.equal(Rules.plan([1, 1, 1, 1, 1, 1], [], 1), null);
+});
+
+test('a plan leaves a legal card alone, and always ends at ten', () => {
+  assert.deepEqual(Rules.plan([2, 2], [1, 1, 1, 1, 1, 1], 0), { change: [], add: [] });
+  for (const kept of [[], [1], [2], [3, 1], [1, 1, 1]]) for (const free of [[], [1], [null], [2, 1], [1, 1, 1, null]]) for (const open of [0, 2, 5]) {
+    const p = Rules.plan(kept, free, open);
+    if (!p) continue;
+    const sizes = free.map((u, i) => p.change.find(c => c[0] == i)?.[1] ?? (p.change.some(c => c[0] == i) ? 0 : u)).filter(Boolean);
+    assert.equal(Rules.card([...kept, ...sizes, ...p.add]).state, 'complete');
+    assert.ok(p.add.length <= open);
+  }
+});
