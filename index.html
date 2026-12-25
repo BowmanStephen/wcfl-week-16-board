@@ -310,16 +310,17 @@ function next(){const g=D.games.filter(g=>!shutAt(g)).sort((a,b)=>new Date(a.t)-
 const moves=()=>`<p class="key" style="margin-top:16px"><span><i class="p"></i>NFL</span><span><i class="b"></i>College</span><span class="mu">Win rate, with 50% marked</span></p>${[['Half a point',.52,.524],['1 to 2.5 points',.553,.542],['3 points or more',.607,.583]].map(r=>{const x=v=>(v-.48)/.14*100;return `<div class="mv"><span>${r[0]}</span><div class="tk" aria-hidden="true"><s style="left:${x(Math.min(r[1],r[2]))}%;width:${Math.abs(x(r[1])-x(r[2]))}%"></s><u style="left:${x(.5)}%"></u><i class="b" style="left:${x(r[2])}%"></i><i class="p" style="left:${x(r[1])}%"></i></div><span class="sm">${pc(r[1])} and ${pc(r[2])}</span></div>`}).join('')}`;
 
 // Update the page in place, so a price change never moves focus, closes a panel or swallows a tap.
-function morph(a,b){if(a.nodeType!=b.nodeType||a.nodeName!=b.nodeName||a.id!=b.id)return a.replaceWith(b);
+function morph(a,b){if(a.nodeType!=b.nodeType||a.nodeName!=b.nodeName||key(a)!=key(b))return a.replaceWith(b);
 if(a.nodeType==3){if(a.data!=b.data){a.data=b.data;const v=a.parentElement;if(v.classList.contains('v')){v.classList.remove('tick');void v.offsetWidth;v.classList.add('tick')}}return}
 if(a.matches('.ch:hover'))return;
 for(const x of [...a.attributes])if(!b.hasAttribute(x.name)&&x.name!='open')a.removeAttribute(x.name);
 for(const x of b.attributes)if(a.getAttribute(x.name)!=x.value&&!(x.name=='class'&&a.classList.contains('v')))a.setAttribute(x.name,x.value);
 fill(a,[...b.childNodes])}
-// Games are matched by id, so one that stays on the page keeps its open panels when others come and go.
-function fill(a,B){const keep=new Set(B.map(n=>n.id).filter(Boolean)),old=new Map();for(const e of [...a.children])if(e.id)keep.has(e.id)?old.set(e.id,e):e.remove();
-let c=a.firstChild;for(const n of B){const k=n.id&&old.get(n.id);if(k){while(c&&c!=k&&!c.id){const x=c.nextSibling;c.remove();c=x}if(c==k)c=c.nextSibling;else a.insertBefore(k,c);morph(k,n)}
-else if(!c||c.id)a.insertBefore(n,c);else{const x=c.nextSibling;morph(c,n);c=x}}while(c){const x=c.nextSibling;c.remove();c=x}}
+// Games and their panels are matched by key, so one that stays on the page stays open when others come and go.
+const key=n=>n.id||n.dataset?.d;
+function fill(a,B){const keep=new Set(B.map(key).filter(Boolean)),old=new Map();for(const e of [...a.children]){const k=key(e);if(k)keep.has(k)?old.set(k,e):e.remove()};
+let c=a.firstChild;for(const n of B){const k=old.get(key(n));if(k){while(c&&c!=k&&!key(c)){const x=c.nextSibling;c.remove();c=x}if(c==k)c=c.nextSibling;else a.insertBefore(k,c);morph(k,n)}
+else if(!c||key(c))a.insertBefore(n,c);else{const x=c.nextSibling;morph(c,n);c=x}}while(c){const x=c.nextSibling;c.remove();c=x}}
 const put=(q,h)=>{const t=document.createElement('template');t.innerHTML=h;fill($(q),[...t.content.childNodes])};
 let shown;
 function draw(){
