@@ -32,6 +32,25 @@ const Rules = {
     return { state: reachable.length ? (sizes.length ? 'under' : 'empty') : 'short', used, left: 10 - used, needs: reachable.length ? reachable : needs };
   },
 
+  // The nearest legal card when some sizes are settled and others can still change. `kept` are the sizes of picks that are in,
+  // `free` the sizes of picks that aren't (null if they have none), and `open` the games with no pick.
+  // `change` lists [index in free, new size], where null means drop it, and `add` the sizes still to be taken. Null if no legal card is left.
+  plan(kept, free, open, superUsed = false) {
+    let best = null;
+    for (const m of Rules.MIXES) {
+      if (superUsed && m[0] == 5) continue;
+      const slots = [...m], take = u => { const i = slots.indexOf(u); return i < 0 ? null : slots.splice(i, 1)[0] };
+      if (!kept.every(take) || slots.length > free.length + open) continue;
+      const to = free.map(take);
+      free.forEach((_, i) => { to[i] ??= slots.shift() ?? null });
+      const change = to.map((u, i) => [i, u]).filter(([i, u]) => u != free[i]);
+      const cost = change.length + change.filter(([, u]) => !u).length + slots.length / 10
+        + (m[0] == 5 && ![...kept, ...free].includes(5) ? .5 : 0); // the 5 comes once a season, so only spend it if nothing else is as close
+      if (!best || cost < best.cost) best = { cost, change, add: slots };
+    }
+    return best && { change: best.change, add: best.add };
+  },
+
   // The contest number for one side, given the home team's.
   numberFor: (side, homeNumber) => (side == 'home' ? homeNumber : -homeNumber),
 
