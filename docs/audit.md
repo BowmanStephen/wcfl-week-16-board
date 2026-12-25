@@ -9,7 +9,7 @@ It builds on the [design audit](https://claude.ai/artifact/2roEjgyb55BZVQ1jFnoqL
 ## How to read this
 
 - **Words.** A *lean* is the side the board prefers. A *pick* is a side you chose. An *entry* is a pick confirmed on Splash. Your *card* is your picks for the week. The *number* is the contest spread, and the *market* is the sportsbooks' line.
-- **The rule used here.** A card is exactly ten units in one of two mixes: 2-2 and six 1s, or 3-2 and five 1s. If this league turns out to allow other mixes, findings 4 and 16 need another look.
+- **The rule used here.** From the league's 2026 rulebook. A card is exactly ten units in one of three mixes: 2-2 and six 1s, 3-2 and five 1s, or a 5 and five 1s. The 5 can be used once a season. You can change a pick until its game kicks off.
 - **What was tested.** `index.html` at commit `cefb0d6`, in Chromium at 1280x800 and at 390x844 with touch, with the clock set to different points in the week.
 - **Checked twice** means a second script reproduced it. **Checked once** means only the first run did. **Simulated** means part of the page or its data was changed for the test.
 - Four separate passes (flow, words and data, look, access) found 43 problems. Merging duplicates left 23. They are ranked by how much each hurts the goal.
@@ -33,7 +33,7 @@ It builds on the [design audit](https://claude.ai/artifact/2roEjgyb55BZVQ1jFnoqL
 | 13 | A failed copy leaves you nothing to copy | Medium |
 | 14 | Picks stay on the device where you made them | Medium |
 | 15 | The picks bar hides or misreports what changed | Medium |
-| 16 | A 3-unit pick would look like a 2 | Medium |
+| 16 | A 3 or 5-unit pick would look like a 2 | Medium |
 | 17 | It's a long way from a lean to its team button | Medium |
 | 18 | The sticky bars cover the button you're on | Medium |
 | 19 | Team buttons and games are poorly named for screen readers | Medium |
@@ -87,7 +87,7 @@ Just before 1 PM ET Sunday is a busy time to finish a card.
 | Sun 4:10 PM | 2 | 5 |
 
 - **Seen:** The page says "Ten units, drawn to size" at every time checked, and Card still counts 8 games. Best prices doesn't help, because every open game in it is already on the card.
-- **Why it matters:** A card takes at least 7 games. If you start from nothing, 1 PM ET Sunday is the last chance, because only 6 games are open after it. The page doesn't mention this. At 12:45 PM the header names one closing game, though six close then.
+- **Why it matters:** The two everyday mixes need 7 or 8 games. If you start from nothing, 1 PM ET Sunday is the last chance for either, because only 6 games are open after it. The 5-unit mix still fits until 4:05 PM, if you haven't used it this season. The page mentions none of this. At 12:45 PM the header names one closing game, though six close then.
 - **Where:** `units()`, `next()` and the Best prices filter. Checked twice.
 
 ![Card still shows eight tiles at 12:45 PM Sunday; Best prices opens on a closed game](audit/04-ten-units-with-seven-open.jpg)
@@ -197,13 +197,13 @@ Entering the picks is the step most easily forgotten, and the board stops remind
 
 [Screenshot](audit/15-newest-pick-hidden.jpg)
 
-### 16. A 3-unit pick would look like a 2
+### 16. A 3 or 5-unit pick would look like a 2
 
-- **Steps (simulated):** Give the tiles the 3-2 mix and call `draw()`.
-- **Seen:** The 3-unit tile is 444x255, the same as a 2, so "drawn to size" stops being true. The mix also leaves a gap in the second row.
-- **Where:** `.unit.u2` covers every size above 1. This isn't visible today, but it gets in the way of the 3-2 mix. Checked once.
+- **Steps (simulated):** Give the tiles the 3-2 mix, then the 5 mix, and call `draw()` each time.
+- **Seen:** The 3 and 5-unit tiles are 444x255, the same as a 2, so "drawn to size" stops being true. The 3-2 mix leaves one gap in the second row, and the 5 mix leaves three.
+- **Where:** `.unit.u2` covers every size above 1. This isn't visible today, but it gets in the way of two of the three mixes. Checked once.
 
-![Simulated 3-2 mix: Panthers at 3 units is the same size as Chiefs at 2](audit/16-three-units-simulated.jpg)
+![Simulated 3-2 mix above, simulated 5 mix below; the 3 and the 5 are drawn like a 2](audit/16-three-and-five-units-simulated.jpg)
 
 ### 17. It's a long way from a lean to its team button
 
