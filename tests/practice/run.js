@@ -55,6 +55,8 @@ function fakes(moment, board, state) {
       }),
     })],
     'wcfl-kalshi-relay.vercel.app': ['kalshi', () => ({ t: new Date(now()).toISOString(), m: kalshi })],
+    'site.api.espn.com': ['news', () => ({ articles: [] })],
+    'data-api.polymarket.com': ['history', () => ({ data: [] })],
     'api.actionnetwork.com': ['books', (req, url) => ({
       games: board.D.games.filter(g => (g.lg == 'NFL') == url.pathname.endsWith('/nfl')).map(g => {
         const side = (side, value) => ({ side, value, odds: -110, is_live: false });
@@ -84,7 +86,7 @@ async function open(browser, [width, height], onRequest) {
 }
 
 // Wait until the board has asked for everything it wants and drawn the answers.
-const settled = page => page.waitForFunction(() => WEEK && !polling);
+const settled = page => page.waitForFunction(() => WEEK && !polling && !News.busy);
 
 async function start(browser, moment, size, board) {
   const state = { elapsed: 0, cut: [] }, feeds = fakes(moment, board, state);
@@ -105,7 +107,7 @@ async function start(browser, moment, size, board) {
   await page.goto(HOST + '/');
   await settled(page);
   const opens = await page.evaluate(() => f);
-  if (opens != (moment.opens || 'card')) problems.push(`the board should open on ${moment.opens || 'card'} but opened on ${opens}`);
+  if (opens != (moment.opens || 'watch')) problems.push(`the board should open on ${moment.opens || 'watch'} but opened on ${opens}`);
   await go(page, moment.view || 'card');
   // The board asks again every ten seconds. Go a step at a time so each round finishes before the next.
   const step = async () => { state.elapsed += 10000; await page.clock.runFor(10000); await settled(page) };

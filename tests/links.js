@@ -1,4 +1,4 @@
-// The four places and their links, in a real browser: what the board opens on, Back, refresh, game links, and the order while you touch it.
+// The five places and their links, in a real browser: what the board opens on, Back, refresh, game links, and the order while you touch it.
 // Run: node tests/links.js            add a folder to save screenshots there
 const { chromium } = require('playwright');
 const { HOST, serve, go } = require('./serve.js');
@@ -40,10 +40,10 @@ const weeks = { 'weeks/index.json': JSON.stringify({ weeks: ['16', '17'] }), 'we
   const check = async (name, options, want) => { const b = await board(options), got = await b.view(); ok(name, got == want, got); await b.close() };
 
   await Promise.all([
-    check('nothing picked opens on Card', { now: '2026-12-27T19:20:00Z' }, 'card'),
-    check('picks that have not started open on Card', { save: pick('KC') }, 'card'),
+    check('nothing picked opens on Watch', { now: '2026-12-27T19:20:00Z' }, 'watch'),
+    check('picks that have not started open on Watch', { save: pick('KC') }, 'watch'),
     check('Thursday night with your game on opens on Live', { now: '2026-12-25T02:00:00Z', save: pick('PHI'), scores: { HOU: ['10-7', 'Q2', '5:00'] } }, 'live'),
-    check('Thursday night with someone else\'s game on opens on Card', { now: '2026-12-25T02:00:00Z', save: pick('KC'), scores: { HOU: ['10-7', 'Q2', '5:00'] } }, 'card'),
+    check('Thursday night with someone else\'s game on opens on Watch', { now: '2026-12-25T02:00:00Z', save: pick('KC'), scores: { HOU: ['10-7', 'Q2', '5:00'] } }, 'watch'),
     check('between your early and late games opens on Live', { now: '2026-12-27T21:15:00Z', save: pick('CAR', 'KC'), scores: { CAR: ['20-10'] } }, 'live'),
     check('after your last final opens on Review', { now: '2026-12-28T01:10:00Z', save: pick('CAR', 'KC'), scores: { CAR: ['20-10'], SF: ['20-10'] } }, 'review'),
     check('the day after opens on Review even with the scores down', { now: '2026-12-30T01:00:00Z', save: pick('CAR') }, 'review'),
@@ -51,13 +51,13 @@ const weeks = { 'weeks/index.json': JSON.stringify({ weeks: ['16', '17'] }), 'we
 
   for (const width of [320, 360, 390, 1280]) {
     const b = await board({ width, save: { ...pick('KC'), ...entry('CAR', -2.5) }, now: '2026-12-27T19:20:00Z', scores: { CAR: ['10-7', 'Q2', '1:10'] } });
-    const fits = await b.page.evaluate(() => [...document.querySelectorAll('#nav button')].every(e => e.getBoundingClientRect().right <= innerWidth) && document.querySelectorAll('#nav button').length == 4);
-    ok(`the four places fit at ${width}`, fits);
-    if (width >= 360) for (const v of ['best', 'all', 'nfl', 'cfb', 'pm', 'how', 'card', 'live', 'review']) {
+    const fits = await b.page.evaluate(() => [...document.querySelectorAll('#nav button')].every(e => e.getBoundingClientRect().right <= innerWidth) && document.querySelectorAll('#nav button').length == 5);
+    ok(`the five places fit at ${width}`, fits);
+    if (width >= 360) for (const v of ['watch', 'best', 'all', 'nfl', 'cfb', 'pm', 'how', 'card', 'live', 'review']) {
       await go(b.page, v);
       const got = await b.view(), wide = await b.page.evaluate(() => [...document.querySelectorAll('#sub button')].some(e => e.getBoundingClientRect().right > innerWidth) || document.documentElement.scrollWidth > innerWidth);
       ok(`${v} can be reached and fits at ${width}`, got == v && !wide, { got, wide });
-      if (shots && ['all', 'live', 'card'].includes(v)) await b.page.screenshot({ path: `${shots}/${v}-${width}.png` });
+      if (shots && ['watch', 'all', 'live', 'card'].includes(v)) await b.page.screenshot({ path: `${shots}/${v}-${width}.png` });
     }
     await b.close();
   }
@@ -92,10 +92,10 @@ const weeks = { 'weeks/index.json': JSON.stringify({ weeks: ['16', '17'] }), 'we
     ok('a game link opens that game', g.view == 'all' && g.body == 1 && g.top > 0 && g.top < 200, g);
     g = await open('?week=16#live/SF-KC'); ok('a link to a game that is not in that place still opens it', g.view == 'all' && g.body == 1, g);
     g = await open('?week=16#find/all/CAR-PIT', weeks); ok("last week's game opens in last week", g.title == 'WCFL Week 16 board' && g.body == 1, g);
-    g = await open('#find/all/CAR-PIT', weeks); ok('a game that is not this week opens the usual start', g.view == 'card' && g.body == 0, g);
-    for (const link of ['#nope', '#find/nope', '#find/all/XX-YY', '#card/nfl', '#%E0%A4%A']) { g = await open(link); ok(`an unknown link opens the usual start: ${link}`, g.view == 'card' && !g.body, g) }
+    g = await open('#find/all/CAR-PIT', weeks); ok('a game that is not this week opens the usual start', g.view == 'watch' && g.body == 0, g);
+    for (const link of ['#nope', '#find/nope', '#find/all/XX-YY', '#card/nfl', '#%E0%A4%A']) { g = await open(link); ok(`an unknown link opens the usual start: ${link}`, g.view == 'watch' && !g.body, g) }
     const b = await board();
-    await b.page.locator('.unit').first().click(); await b.page.locator('[data-copy]').first().click();
+    await go(b.page, 'card'); await b.page.locator('.unit').first().click(); await b.page.locator('[data-copy]').first().click();
     const text = await b.page.evaluate(() => window.copied);
     ok('Copy link copies the game, and no picks', /^http:\/\/board\.test\/\?week=16#find\/all\/[A-Z]+-[A-Z]+$/.test(text), text);
     await b.close();

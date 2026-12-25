@@ -29,7 +29,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     const page = await context.newPage();
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: NOW });
-    const open = async (query = '') => { await page.goto(HOST + '/' + query); await page.waitForSelector('article, .unit, .li, [data-retry]') };
+    const open = async (query = '') => { await page.goto(HOST + '/' + query); await page.waitForSelector('article, .unit, .li, .wr, [data-retry]') };
     return { page, open };
   }
   const tabs = async page => (await go(page, 'all'), page.$$eval('#sub button', bs => bs.map(b => b.dataset.f)));
@@ -79,8 +79,8 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     await page.waitForSelector('[data-retry]');
     delete files[missing];
     await page.click('[data-retry]');
-    await page.waitForSelector('.li');
-    ok('trying again opens the board', await page.locator('.unit, .li').count() == 8);
+    await page.waitForSelector('.wr');
+    ok('trying again opens the board', await page.locator('.wr').count() > 8);
   }
 
   await browser.close();
