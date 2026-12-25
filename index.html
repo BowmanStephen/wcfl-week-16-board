@@ -37,7 +37,7 @@ nav small{font-size:13px;margin-left:5px;font-weight:450}
 .score{display:flex;gap:26px;font-size:46px}.score small{font-size:15px;font-weight:650;letter-spacing:0;font-stretch:100%;margin-left:6px;color:var(--mu)}
 .cush{margin-top:12px}.cush b{display:inline-block;margin-right:6px;padding:3px 11px;border-radius:99px;font-size:15px;font-weight:650;box-shadow:inset 0 0 0 1.5px var(--tx)}.cush .yes{background:var(--tx);color:var(--card)}
 .nowp{margin-top:10px}
-.tally{margin-bottom:14px}.tally b{font-size:26px;margin-right:4px}
+.tally{display:flex;flex-wrap:wrap;gap:2px 28px;margin-bottom:14px}.tally b{font-size:26px;margin-left:4px}
 
 /* The ten-unit card: one column of width is one unit */
 .units{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -374,7 +374,10 @@ const mark=!on?'':`<span class="mk ${s?s.state:''}">${end?`<svg viewBox="0 0 11 
 const foot=!on?`${short(g.t)}<br>${pc(bookCover(g,t))} to cover`:end?`final${s.state=='push'?'':'<br>'+s.word}`:s?clock(s):'started';
 return `<button class="unit${u>1?' u2':''}${on?' on':''}${end?' end':''}" data-jump="${g.id}" style="${tone(t)};--i:${i}"><span class="hd">${disc(team(g,t))}<span>${E(team(g,t).nm)}<small>${s?line(g,t)+', ':''}${size}</small></span></span><span class="wide">${big}</span>${mark}<span class="ft">${E(where(g,t))}, ${foot}</span></button>`}
 const units=()=>`${tally()}<div class="units">${D.games.filter(g=>g.card).map(tile).join('')}</div><div class="sub sm mu"><p>Ten units, drawn to size. Splash lines from about 2 PM ET Thursday, cover chances from the sportsbooks, ${booksNow()}.</p><p>Tap one to see its game.</p></div>`;
-const tally=()=>{const r=Rules.record(D.games.filter(g=>g.card).map(g=>({state:standing(g,g.card.s)?.state,units:g.card.u})));if(!(r.won+r.lost+r.push))return'';return `<p class="tally"><b class="wide">${r.won}-${r.lost}${r.push?'-'+r.push:''}</b> on the card so far, ${r.units} unit${r.units==1?'':'s'} won</p>`};
+// Two records: yours, from the sides you tapped, and the board's, from its card. Yours has no units until picks have sizes.
+const recordOf=side=>Rules.record(D.games.filter(side).map(g=>({state:standing(g,side(g))?.state,units:g.card?.u})));
+const wl=(who,r,units)=>r.won+r.lost+r.push?`<span>${who} <b class="wide">${r.won}-${r.lost}${r.push?'-'+r.push:''}</b>${units?`, ${r.units} unit${r.units==1?'':'s'} won`:''}</span> `:'';
+const tally=()=>{const h=wl('You',recordOf(g=>P['pick:'+g.id]))+wl('The board',recordOf(g=>g.card?.s),1);return h&&`<p class="tally">${h}</p>`};
 // When a figure is from: the sportsbook lines are fixed, and an exchange price only needs a time once it stops being live.
 const bookAt=g=>g.bt&&!shutAt(g)&&fresh(g.bt)?'':stampET(g.bt||D.stamp);
 // The oldest lines among the games still open, for places that speak for all of them.

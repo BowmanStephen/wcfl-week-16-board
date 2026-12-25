@@ -94,6 +94,8 @@ async function run(browser, moment, size, board) {
   });
   await page.clock.install({ time: new Date(moment.at) });
   await page.clock.pauseAt(new Date(moment.at));
+  const picks = Object.entries(moment.picks || {}).map(([game, team]) => ['pick:' + board.D.games.find(g => g.a.ab + '@' + g.h.ab == game).id, team]);
+  if (picks.length) await page.addInitScript(p => localStorage.setItem('wcfl-week-16', JSON.stringify(p)), Object.fromEntries(picks));
   await page.goto(HOST + '/');
   await settled(page);
   if (moment.cut) {
@@ -113,12 +115,13 @@ async function run(browser, moment, size, board) {
 
 async function check(page, { expect }, problems) {
   const seen = await page.evaluate(() => ({
-    record: document.querySelector('.tally b')?.textContent ?? '',
+    record: document.querySelector('.tally')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
     feeds: document.querySelector('#feeds').innerText,
     tiles: Object.fromEntries([...document.querySelectorAll('.unit')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
   }));
   const says = (what, text, want) => text?.includes(want) || problems.push(`${what} should say "${want}" but says "${(text ?? 'nothing').replace(/\s+/g, ' ')}"`);
-  if (seen.record != expect.record) problems.push(`record should be ${expect.record} but is ${seen.record || 'missing'}`);
+  // The record has to start with these words, so a second record in front of it is caught too.
+  if (!(seen.record + ',').startsWith(expect.record + ',')) problems.push(`record should be "${expect.record}" but is "${seen.record}"`);
   for (const f of expect.feeds) says('feeds', seen.feeds, f);
   for (const [team, want] of Object.entries(expect.tiles)) says(team + ' tile', seen.tiles[team], want);
 }
