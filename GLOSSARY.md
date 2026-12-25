@@ -10,6 +10,9 @@ The words this board uses. A word is added here once it's settled. What each one
 **Pick**: A side you took, either by tapping the team or by taking the board's leans. If you never took one, you had no picks that week, whatever the board liked.
 *Not:* anything the board or a writer chose.
 
+**Number**: The spread on Splash. A pick follows it until you put that pick in on Splash. From then on your number is frozen, and you're graded on it wherever the line goes. If you change the pick before kickoff, it takes the new number.
+*Not:* line, contest line, your line.
+
 ## Units
 
 **Unit**: What a pick is worth if it wins. A unit isn't money.
