@@ -2,15 +2,15 @@
 // and tracks which ones are in on Splash. The rules it follows are in rules.js, and the words are in GLOSSARY.md.
 // index.html loads this before its own script, so nothing here may touch the page or the games until it is called.
 
-// The 5 is once a season, so that outlives the week's picks.
-const season={K:'wcfl-season-2026',superUsed:false};
-try{season.superUsed=!!JSON.parse(localStorage.getItem(season.K)||'{}').superUsed}catch{}
-const setSuperUsed=v=>{season.superUsed=v;try{localStorage.setItem(season.K,JSON.stringify({superUsed:v}))}catch{}};
+// The 5 is once a season. It's gone if you say so, or if one went in in another week. Both are read from the saved weeks, so they reach your other devices.
+let superUsed=false;
+function readSeason(){superUsed=!!P.super;try{for(const k of Object.keys(localStorage))if(k.startsWith('wcfl-week-')&&k!='wcfl-week-'+WEEK.id){const d=JSON.parse(localStorage.getItem(k))||{};
+if(d.super||Object.values(d).some(v=>v?.units==5&&v.number!=null))superUsed=true}}catch{}}
 
 let flash=null;     // the pick you tried to flip in the game list after it went in
 let entered=[];     // games just marked in, while Undo is on offer
-let copied=[];      // games you just copied, while marking them in is on offer
-let lastTap=['',0]; // the last button used and when, so a double tap can't undo itself or hit whatever moved under it
+let justCopied=[];  // games you just copied, while marking them in is on offer
+let movedAt=0;      // when a tap last moved the lines around
 
 const byId=id=>D.games.find(g=>g.id==id),nameOf=(g,s)=>E(team(g,s).nm),list=L=>L.join(', ').replace(/, ([^,]*)$/,' and $1');
 const unitsOf=n=>n+(n==1?' unit':' units');
@@ -18,16 +18,19 @@ const stageOf=g=>Rules.stage(myPick(g),{started:shutAt(g),final:!!N.sc[g.id]?.en
 const mine=()=>D.games.filter(g=>myPick(g)),missed=()=>mine().filter(g=>stageOf(g)=='missed');
 // A missed pick never went in, so its units are free again.
 const onCard=()=>mine().filter(g=>stageOf(g)!='missed');
+const contestNumber=(g,s)=>Rules.numberFor(sideOf(g,s),g.cs);
+// The number a side is judged on: yours once the pick is in, and Splash's until then.
+const numberOn=(g,s)=>{const p=myPick(g);return p?.side==s&&p.number!=null?p.number:contestNumber(g,s)},yours=(g,s)=>sg(numberOn(g,s));
 const isIn=g=>myPick(g)?.number!=null;
 // A pick marked in after kickoff stays open to correction, because the mark is a memory of what is on Splash.
 const canEdit=g=>!shutAt(g)||isIn(g)&&myPick(g).at>=new Date(g.t);
 
 const sizesWithout=g=>onCard().filter(x=>x!=g).map(x=>myPick(x).units).filter(Boolean);
 const openWithout=g=>D.games.filter(x=>x!=g&&!shutAt(x)&&!myPick(x)?.units).length;
-const cardNow=()=>Rules.card(sizesWithout(null),openWithout(null),season.superUsed);
+const cardNow=()=>Rules.card(sizesWithout(null),openWithout(null),superUsed);
 // A size fits if a legal card still has room for it. Making a pick smaller is always allowed, or a full card could never change.
 function fits(g,u){const was=myPick(g)?.units;if(was&&u<=was&&stageOf(g)!='missed')return true;
-return!['over','mix'].includes(Rules.card([...sizesWithout(g),u],openWithout(g),season.superUsed).state)}
+return!['over','mix'].includes(Rules.card([...sizesWithout(g),u],openWithout(g),superUsed).state)}
 // The size a new pick starts with: the lean's own size if there's room, then 1, then none.
 const startSize=(g,s)=>[g.card?.s==s?g.card.u:1,1].find(u=>fits(g,u))??null;
 
@@ -41,7 +44,7 @@ const anyOf=L=>L.map(sizesInWords).join(', or ');
 function says(){const c=cardNow(),n=openWithout(null),blank=onCard().filter(g=>!myPick(g).units).length;
 return{empty:'Nothing on your card yet.',complete:'Ten units. Your card is legal.',under:`${unitsOf(c.left)} left. Finish with ${anyOf(c.needs||[])}.`,
 short:n?`${unitsOf(c.left)} left, but only ${n} open game${n==1?'':'s'}. This card can't reach ten.`:`${c.used?unitsOf(c.left)+' unused.':'No picks went in.'} Every game has closed.`,
-mix:`${unitsOf(c.used)}, but no legal card has these sizes. It takes ${anyOf(Rules.MIXES.filter(m=>!(season.superUsed&&m[0]==5)))}.`,over:`${unitsOf(c.over)} over. Shrink or drop a pick.`}[c.state]
+mix:`${unitsOf(c.used)}, but no legal card has these sizes. It takes ${anyOf(Rules.MIXES.filter(m=>!(superUsed&&m[0]==5)))}.`,over:`${unitsOf(c.over)} over. Shrink or drop a pick.`}[c.state]
 +(blank?` ${blank} pick${blank==1?' has':'s have'} no size yet.`:'')}
 function meter(){const c=cardNow(),L=onCard().map(g=>{const p=myPick(g);return `<i style="${tone(p.side)}" class="${p.number!=null?'in':''}"></i>`.repeat(p.units||0)}).join('');
 return `<div class="meter"><p class="wide">${c.used}<small> of 10</small></p><div class="ten" aria-hidden="true">${L}${'<i class="no"></i>'.repeat(Math.max(0,10-c.used))}</div><p class="ms" role="status">${says()}</p></div>`}
@@ -59,35 +62,33 @@ const why=(g,s)=>{const x=edge(g,s,-g.mk);return x>0?`${points(x)[0].toUpperCase
 const reason=(g,p)=>shutAt(g)?p.reason?`<p class="rs">${E(p.reason)}</p>`:'':`<div class="rs"><label class="vh" for="r${g.id}${p.side}">Why ${nameOf(g,p.side)}, if you want to say</label><input id="r${g.id}${p.side}" data-r="${g.id}" maxlength="140" autocomplete="off" value="${E(p.reason)}" placeholder="${E(why(g,p.side))}?">${p.reason?'':`<button data-x="why" data-i="${g.id}" aria-label="Use the board's reason: ${E(why(g,p.side))}">Use it</button>`}</div>`;
 
 // One line of the slip. It takes a size and a reason until it's in, then holds your number, then shows the score.
-function slipLine(g){const p=myPick(g),went=isIn(g),shut=shutAt(g),edit=canEdit(g),s=shut&&standing(g,p.side),nm=nameOf(g,p.side);
+function slipLine(g){const p=myPick(g),went=isIn(g),shut=shutAt(g),edit=canEdit(g),s=shut&&standing(g,p.side,p.number),nm=nameOf(g,p.side);
 const button=edit?`<button class="inb${went?' on':''}" data-x="${went?'out':'in'}" data-i="${g.id}" aria-pressed="${went}" aria-label="${nm} ${went?'is in on Splash. Take it back out':'is in on Splash'}" ${went||p.units?'':'disabled'}>${went?'✓ In':p.units?"It's in":startSize(g,p.side)?'Pick a size':'No room'}</button>`:'';
 return `<li class="li${flash==g.id?' flash':''}${shut?' sh':''}" data-d="s${g.id}" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${yours(g,p.side)}</span></b><small>${E(where(g,p.side))}, ${shut?s?`${s.a}\u2011${s.h}, ${clock(s)}`:'started':short(g.t)}${g.card&&g.card.s!=p.side?`. The board leans ${g.card.s}`:''}</small></span></button>
 ${shut?resultMark(g,s):''}${edit?went?p.units?nudge(g,p):sizer(g,p):sizer(g,p):`<span class="lu">${p.units?unitsOf(p.units):'No size'}</span>`}${button}${reason(g,p)}${edit&&!went?`<button class="dx" data-x="drop" data-i="${g.id}" aria-label="Drop ${nm}">×</button>`:''}</li>`}
 function leanLine(g){const s=g.card.s,o=opp(g,s).ab,n=startSize(g,s);return `<li class="li le" data-d="n${g.id}" style="${tone(s)}"><button class="who2" data-jump="${g.id}">${disc(team(g,s))}<span><b>${nameOf(g,s)} <span class="wide">${line(g,s)}</span></b><small>${E(where(g,s))}, ${short(g.t)}. ${E(why(g,s))}</small></span></button><span class="lu">${unitsOf(g.card.u)}</span><button class="inb" data-x="take" data-i="${g.id}" data-t="${s}" aria-label="Take ${nameOf(g,s)}" ${n?'':'disabled'}>${n?'Take it':'No room'}</button><button class="inb gh" data-x="take" data-i="${g.id}" data-t="${o}" aria-label="Take ${nameOf(g,o)} instead">${o} ${line(g,o)}</button></li>`}
 
-const offerMark=()=>readyToMark().filter(g=>copied.includes(g.id));
+const offerMark=()=>readyToMark().filter(g=>justCopied.includes(g.id));
 function tools(){const w=readyToMark().length,n=offerMark().length;
 const h=(n?`<button data-x="mark">Mark ${n==1?'it':`all ${n}`} in</button>`:'')+(w?`<button class="ghost" data-x="copy">Copy ${w} for Splash</button>`:'');return h&&`<div class="tools">${h}</div>`}
 // Only worth asking while a 5 could still go on this card.
-const superNote=()=>onCard().some(g=>myPick(g).units==5)||!openWithout(null)?'':`<button class="lk" data-x="super" aria-pressed="${season.superUsed}">${season.superUsed?'✓ ':''}I've used my 5 this season</button>`;
+const superNote=()=>onCard().some(g=>myPick(g).units==5)||!openWithout(null)?'':`<button class="lk" data-x="super" aria-pressed="${superUsed}" ${superUsed&&!P.super?'disabled':''}>${superUsed?'✓ ':''}I've used my 5 this season</button>`;
 
-function myCard(){const at=g=>new Date(g.t),L=onCard(),todo=L.filter(g=>!isIn(g)).sort((a,b)=>at(a)-at(b)),done=L.filter(isIn).sort((a,b)=>at(a)-at(b));
+function myCard(){readSeason();const at=g=>new Date(g.t),L=onCard(),todo=L.filter(g=>!isIn(g)).sort((a,b)=>at(a)-at(b)),done=L.filter(isIn).sort((a,b)=>at(a)-at(b));
 const leans=D.games.filter(g=>g.card&&!(L.includes(g)&&myPick(g).side==g.card.s)),open=leans.filter(g=>!shutAt(g)&&!myPick(g)),closed=leans.filter(shutAt),c=cardNow();
 const slip=(title,G,f)=>G.length?`<h2>${title}</h2><ul class="sl">${G.map(f).join('')}</ul>`:'';
 return `${tally()}${meter()}${alerts()}${tools()}${slip('Not in yet',todo,slipLine)}${slip('In on Splash',done,slipLine)}
 ${open.length?`<h2>The board leans</h2>${take()}<ul class="sl">${open.map(leanLine).join('')}</ul>`:take()}
 <p class="more">${['empty','under'].includes(c.state)&&openWithout(null)?'<button class="lk" data-f="all">Take a side in any other game</button>':''}${superNote()}</p>
-${closed.length?`<h2>How the board's leans did</h2><div class="units">${closed.map((g,i)=>tile(g,i)).join('')}</div>`:''}<p class="mu sm" style="margin-top:12px">Splash lines from about 2 PM ET Thursday, cover chances from the sportsbooks, ${booksNow()}.</p>`}
+${closed.length?`<h2>How the board's leans did</h2><div class="units">${closed.map((g,i)=>tile(g,i)).join('')}</div>`:''}<p class="mu sm" style="margin-top:12px">Splash lines from ${E(WEEK.splashAt)}, cover chances from the sportsbooks, ${booksNow()}.</p>`}
 
 // Taking a side anywhere on the board. A pick that's in has to come back out first, so the slip shows it instead of flipping it.
 function tapTeam(g,side){if(myPick(g)?.number!=null){flash=g.id;return false}
 pi.state.change(d=>{P=d;if(d['pick:'+g.id]==side)return dropPick(d,g);const was=dropped.get(g.id+side);
 if(readPick(d,g))setPick(d,g,{side});else setPick(d,g,{...was,side,number:null,at:null,units:was&&(!was.units||fits(g,was.units))?was.units:startSize(g,side)})});return true}
-const contestNumber=(g,s)=>Rules.numberFor(sideOf(g,s),g.cs);
 function markIn(L){pi.state.change(d=>{for(const g of L){const p=readPick(d,g);if(p)setPick(d,g,{number:contestNumber(g,p.side),at:Date.now()})}});entered=L.map(g=>g.id)}
 const takeOut=L=>pi.state.change(d=>{for(const g of L)if(readPick(d,g)&&canEdit(g))setPick(d,g,{number:null,at:null})});
-async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}}
-async function copyPicks(){const L=waiting();if(!L.length)return false;const ok=await copyText(L.map(g=>{const p=myPick(g);return `${g.a.nm} at ${g.h.nm}: ${p.side} ${line(g,p.side)}${p.units?', '+unitsOf(p.units):''}`}).join('\n'));if(ok)copied=L.map(g=>g.id);return ok}
+async function copyPicks(){const L=waiting();if(!L.length)return false;const ok=await copyText(L.map(g=>{const p=myPick(g);return `${g.a.nm} at ${g.h.nm}: ${p.side} ${line(g,p.side)}${p.units?', '+unitsOf(p.units):''}`}).join('\n'));if(ok)justCopied=L.map(g=>g.id);return ok}
 
 const ACTIONS={
 take(g,b){if(!myPick(g))pi.state.change(d=>setPick(d,g,{side:b.t,units:startSize(g,b.t)}))},
@@ -97,14 +98,15 @@ in(g){if(myPick(g)?.units)markIn([g])},
 out(g){takeOut([g])},
 was(g){markIn([g])},
 unmark(){const L=entered.map(byId);entered=[];takeOut(L)},
-mark(){markIn(offerMark());copied=[]},
+mark(){markIn(offerMark());justCopied=[]},
 num(g,b){pi.state.change(d=>{const p=readPick(d,g);if(p?.number!=null)setPick(d,g,{number:p.number+ +b.u})})},
 why(g){const p=myPick(g),t=why(g,p.side),i=$(`#r${g.id}${p.side}`);i.value=t;pi.state.change(d=>setPick(d,g,{reason:t}));i.focus({preventScroll:true})},
-super(){setSuperUsed(!season.superUsed)},
+super(){pi.state.change(d=>{if(d.super)delete d.super;else d.super=1})},
 };
-async function cardTap(b){const {x,i}=b.dataset,g=i&&byId(i),now=Date.now(),[was,at]=lastTap;lastTap=[x,now];
+const MOVES=['take','drop','in','out','was','mark'];
 // Lines move when a pick is taken, dropped or marked, so a second tap this soon was meant for what used to be here.
-const moves=['take','drop','in','out','was','mark'];if(now-at<400&&moves.includes(x)&&moves.includes(was))return;
+const bounced=()=>Date.now()-movedAt<400;
+async function cardTap(b){const {x,i}=b.dataset,g=i&&byId(i);if(MOVES.includes(x))movedAt=Date.now();
 if(g&&shutAt(g)&&!(x=='was'?stageOf(g)=='missed':canEdit(g)))return draw();
 if(x=='copy'){const ok=await copyPicks();draw();const c=$('[data-x=copy]');if(c){c.textContent=ok?'Copied':"Couldn't copy";setTimeout(draw,1500)}return}
 if(x!='mark')took=null;flash=null;if(!['in','was','mark','num','unmark'].includes(x))entered=[];

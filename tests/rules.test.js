@@ -84,3 +84,35 @@ test('a pick that never went in is missed, not lost', () => {
   assert.equal(Rules.stage({ number: -2.5 }, started), 'live');
   assert.equal(Rules.stage({ number: -2.5 }, over), 'graded');
 });
+
+test('the second grade: all four outcomes', () => {
+  assert.deepEqual(Rules.review('won', 0.55), { good: true, outcome: 'goodWon' });
+  assert.deepEqual(Rules.review('lost', 0.55), { good: true, outcome: 'goodLost' });
+  assert.deepEqual(Rules.review('won', 0.46), { good: false, outcome: 'lucky' });
+  assert.deepEqual(Rules.review('lost', 0.46), { good: false, outcome: 'wrong' });
+});
+
+test("exactly even at kickoff, to a tenth of a percent, isn't better than even", () => {
+  assert.equal(Rules.review('won', 0.5).good, false);
+  assert.equal(Rules.review('won', 0.5004).good, false);
+  assert.equal(Rules.review('won', 0.5006).good, true);
+});
+
+test('a push has a second grade but no outcome', () => {
+  assert.deepEqual(Rules.review('push', 0.55), { good: true, outcome: null });
+  assert.deepEqual(Rules.review('push', 0.45), { good: false, outcome: null });
+});
+
+test('no kickoff price or no result means no second grade', () => {
+  for (const [state, kick] of [['won', null], ['lost', undefined], ['covering', 0.6], [undefined, 0.6]]) {
+    assert.deepEqual(Rules.review(state, kick), { good: null, outcome: null });
+  }
+});
+
+test('staked units are won, live, to come, lost or pushed, and add up', () => {
+  const p = (stage, state, units) => ({ stage, state, units });
+  const got = Rules.stakes([p('graded', 'won', 3), p('graded', 'lost', 2), p('graded', 'push', 1), p('live', 'short', 1), p('live', undefined, 1), p('in', undefined, 1), p('graded', 'won', 1), p('missed', undefined, 2)]);
+  assert.deepEqual(got, { won: 4, live: 2, toCome: 1, lost: 2, pushed: 1 });
+  assert.equal(Object.values(got).reduce((a, b) => a + b), 10);
+  assert.deepEqual(Rules.stakes([p('live', 'covering', null)]), { won: 0, live: 0, toCome: 0, lost: 0, pushed: 0 });
+});

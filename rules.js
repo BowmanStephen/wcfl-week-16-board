@@ -45,6 +45,22 @@ const Rules = {
     return { state: margin > 0 ? ahead : margin < 0 ? behind : level, margin };
   },
 
+  // The second grade: was the number better than even at kickoff? `kick` is the side's chance to cover then, or null if nobody saw it.
+  // Judged to a tenth of a percent, as the page shows it, and exactly 50.0% isn't better than even.
+  // A push or a pick with no kickoff price has no outcome, but a push still has `good`.
+  review(state, kick) {
+    const good = kick == null || !['won', 'lost', 'push'].includes(state) ? null : Math.round(kick * 1000) > 500;
+    const outcome = good == null || state == 'push' ? null : good ? (state == 'won' ? 'goodWon' : 'goodLost') : state == 'won' ? 'lucky' : 'wrong';
+    return { good, outcome };
+  },
+
+  // Where the staked units are, from a list of {stage, state, units}. The five figures add up to the units on every pick that is in.
+  // A missed pick was never staked, so it isn't counted.
+  stakes(picks) {
+    const sum = is => picks.filter(is).reduce((n, p) => n + (p.units || 0), 0), ended = state => p => p.stage == 'graded' && p.state == state;
+    return { won: sum(ended('won')), live: sum(p => p.stage == 'live'), toCome: sum(p => p.stage == 'in'), lost: sum(ended('lost')), pushed: sum(ended('push')) };
+  },
+
   // Wins, losses, pushes and units earned, from a list of {state, units}. Anything not finished is left out.
   record(picks) {
     const count = state => picks.filter(p => p.state == state).length;
