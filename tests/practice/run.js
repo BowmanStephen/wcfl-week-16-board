@@ -12,7 +12,7 @@ const root = path.join(__dirname, '../..');
 const out = path.join(__dirname, 'shots');
 const swap = process.argv.includes('--swap');
 const HOST = 'http://practice.test';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
 const WIDTHS = [[390, 844], [1280, 800]];
 
 function boardFile(url) {
@@ -83,7 +83,7 @@ async function open(browser, [width, height], onRequest) {
 }
 
 // Wait until the board has asked for everything it wants and drawn the answers.
-const settled = page => page.waitForFunction(() => !polling);
+const settled = page => page.waitForFunction(() => WEEK && !polling);
 
 async function start(browser, moment, size, board) {
   const state = { elapsed: 0, cut: [] }, feeds = fakes(moment, board, state);
@@ -175,6 +175,7 @@ async function check(page, { expect }, problems) {
     // Read the games and market ids off the board itself, with every feed off.
     const first = await open(browser, WIDTHS[0], () => null);
     await first.page.goto(HOST + '/');
+    await settled(first.page);
     const board = await first.page.evaluate(() => ({ D, X, HOME, BOOKS }));
     await first.context.close();
     for (const moment of moments) for (const size of WIDTHS) {

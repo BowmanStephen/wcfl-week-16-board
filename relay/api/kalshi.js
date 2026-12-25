@@ -1,64 +1,30 @@
-// Reads public Kalshi prices for the board's games. Kalshi's API can't be called from a web page, so the board calls this.
-// The ticker list is fixed, so this can't be used to reach anything else.
-const TICKERS = `
-KXNCAAFGAME-26DEC24WYOTULN-WYO
-KXNCAAFSPREAD-26DEC24WYOTULN-WYO2
-KXNCAAFGAME-26DEC24SDSUUNLV-SDSU
-KXNCAAFSPREAD-26DEC24SDSUUNLV-UNLV5
-KXNFLGAME-26DEC24HOUPHI-HOU
-KXNFLSPREAD-26DEC24HOUPHI-HOU7
-KXNFLGAME-26DEC25GBCHI-GB
-KXNFLSPREAD-26DEC25GBCHI-CHI4
-KXNFLGAME-26DEC25BUFDEN-BUF
-KXNFLSPREAD-26DEC25BUFDEN-BUF3
-KXNFLSPREAD-26DEC25BUFDEN-BUF4
-KXNFLGAME-26DEC25LARSEA-LAR
-KXNFLSPREAD-26DEC25LARSEA-SEA4
-KXNCAAFGAME-26DEC26UVANW-UVA
-KXNCAAFSPREAD-26DEC26UVANW-NW3
-KXNCAAFGAME-26DEC26JMUPITT-JMU
-KXNCAAFSPREAD-26DEC26JMUPITT-JMU5
-KXNCAAFSPREAD-26DEC26JMUPITT-JMU6
-KXNCAAFGAME-26DEC26ILLUNC-ILL
-KXNCAAFSPREAD-26DEC26ILLUNC-UNC7
-KXNFLGAME-26DEC26CININD-CIN
-KXNFLSPREAD-26DEC26CININD-CIN8
-KXNCAAFGAME-26DEC26MRSHCMU-MRSH
-KXNCAAFSPREAD-26DEC26MRSHCMU-MRSH4
-KXNCAAFGAME-26DEC26MINNUCF-MINN
-KXNCAAFSPREAD-26DEC26MINNUCF-UCF4
-KXNFLGAME-26DEC26WASMIN-WAS
-KXNFLSPREAD-26DEC26WASMIN-MIN8
-KXNFLSPREAD-26DEC26WASMIN-MIN7
-KXNFLGAME-26DEC27CARPIT-CAR
-KXNFLSPREAD-26DEC27CARPIT-CAR3
-KXNFLGAME-26DEC27TBATL-TB
-KXNFLSPREAD-26DEC27TBATL-TB3
-KXNFLSPREAD-26DEC27TBATL-TB4
-KXNFLGAME-26DEC27ARINO-ARI
-KXNFLSPREAD-26DEC27ARINO-NO7
-KXNFLGAME-26DEC27CLEBAL-CLE
-KXNFLSPREAD-26DEC27CLEBAL-BAL4
-KXNFLSPREAD-26DEC27CLEBAL-BAL3
-KXNFLGAME-26DEC27LACMIA-LAC
-KXNFLSPREAD-26DEC27LACMIA-LAC5
-KXNFLGAME-26DEC27NENYJ-NE
-KXNFLSPREAD-26DEC27NENYJ-NYJ3
-KXNFLGAME-26DEC27TENLV-TEN
-KXNFLSPREAD-26DEC27TENLV-LV4
-KXNFLSPREAD-26DEC27TENLV-LV3
-KXNFLGAME-26DEC27SFKC-SF
-KXNFLSPREAD-26DEC27SFKC-SF4
-KXNFLGAME-26DEC27JACDAL-JAC
-KXNFLSPREAD-26DEC27JACDAL-JAC4
-KXNCAAFGAME-26DEC28ARMYVT-ARMY
-KXNCAAFSPREAD-26DEC28ARMYVT-VT2
-KXNCAAFGAME-26DEC28DUKEARIZ-DUKE
-KXNCAAFSPREAD-26DEC28DUKEARIZ-ARIZ6
-KXNFLGAME-26DEC28NYGDET-NYG
-KXNFLSPREAD-26DEC28NYGDET-DET7
-KXNFLSPREAD-26DEC28NYGDET-DET6
-`.trim().split('\n');
+// Reads public Kalshi prices for one week of the board's games. Kalshi's API can't be called from a web page, so the board calls this.
+// The tickers come from the board's own published week files, never from the caller, so this can't be used to reach anything else.
+// GET /api/kalshi            the latest week
+// GET /api/kalshi?week=16    a week listed in weeks/index.json. Any other question is refused.
+const BOARD = 'https://bowmanstephen.github.io/wcfl-week-16-board/weeks/';
+const KEEP_FOR = 5 * 60 * 1000; // how long a week file is reused before it is read again
+
+const kept = new Map();
+async function weekFile(name) {
+  const had = kept.get(name);
+  if (had && Date.now() - had.at < KEEP_FOR) return had.data;
+  try {
+    const r = await fetch(BOARD + name, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`The board answered ${r.status} for ${name}`);
+    const data = await r.json();
+    kept.set(name, { at: Date.now(), data });
+    return data;
+  } catch (e) {
+    if (had) return had.data; // an older copy still has the right tickers
+    throw e;
+  }
+}
+
+// Every Kalshi ticker in a week file: each game's winner market and its spread markets.
+export const tickersIn = week => Object.values(week.markets)
+  .flatMap(m => (m.k ? [m.k.w, ...m.k.c.map(c => c[1])] : []))
+  .filter(t => /^KX[A-Z0-9.-]+$/.test(t));
 
 // The price a side would trade at: the midpoint of the best buy and sell, or 1 and 0 once settled.
 export function price(m) {
@@ -68,18 +34,25 @@ export function price(m) {
   return ask > 0 && ask - bid <= 0.2 ? +((bid + ask) / 2).toFixed(4) : null;
 }
 
-export async function GET() {
-  const headers = { 'Access-Control-Allow-Origin': '*' };
+const answer = (body, status, cache) => Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': cache } });
+
+export async function GET(request) {
   try {
-    const url = `https://external-api.kalshi.com/trade-api/v2/markets?limit=200&tickers=${TICKERS.join(',')}`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) throw new Error(`Kalshi answered ${r.status}`);
-    const { markets } = await r.json();
-    return Response.json(
-      { t: new Date().toISOString(), m: Object.fromEntries(markets.map(m => [m.ticker, price(m)])) },
-      { headers: { ...headers, 'Cache-Control': 'public, max-age=0, s-maxage=10, stale-while-revalidate=20' } },
-    );
+    const asked = new URL(request.url).searchParams;
+    const { weeks } = await weekFile('index.json');
+    const week = asked.get('week') ?? weeks.at(-1);
+    if ([...asked].length > asked.has('week') || !weeks.includes(week)) return answer({ error: 'Only the weeks on the board can be asked for.' }, 400, 'no-store');
+
+    const tickers = tickersIn(await weekFile(`${week}.json`));
+    let markets = [];
+    // Kalshi reads an empty ticker list as every market, so don't ask.
+    if (tickers.length) {
+      const r = await fetch(`https://external-api.kalshi.com/trade-api/v2/markets?limit=200&tickers=${tickers.join(',')}`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`Kalshi answered ${r.status}`);
+      ({ markets } = await r.json());
+    }
+    return answer({ t: new Date().toISOString(), m: Object.fromEntries(markets.map(m => [m.ticker, price(m)])) }, 200, 'public, max-age=0, s-maxage=10, stale-while-revalidate=20');
   } catch (e) {
-    return Response.json({ error: String(e.message) }, { status: 502, headers: { ...headers, 'Cache-Control': 'no-store' } });
+    return answer({ error: String(e.message) }, 502, 'no-store');
   }
 }
