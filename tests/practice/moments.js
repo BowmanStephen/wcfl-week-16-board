@@ -23,8 +23,8 @@ const lateFinals = {
 
 const afternoon = { ...beforeSunday, ...earlyGames };
 const afternoonTiles = {
-  UNLV: 'Covered by 17.5', UNC: 'Missed by 3.5', MINN: 'Covered by 2.5', CAR: 'Covering by 0.5',
-  ATL: 'Right on the number', NYJ: 'Short by 6.5', TEN: 'to cover', KC: 'to cover',
+  UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Covering by 0.5',
+  ATL: 'On the number', NYJ: 'Short by 6.5', TEN: 'to cover', KC: 'to cover',
 };
 
 module.exports = [
@@ -32,7 +32,7 @@ module.exports = [
     name: '1-before-kickoff', at: '2026-12-27T12:20:00-05:00', scores: beforeSunday,
     expect: {
       record: '2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'],
-      tiles: { UNLV: 'Covered by 17.5', UNC: 'Missed by 3.5', MINN: 'Covered by 2.5', CAR: 'to cover', ATL: 'to cover', NYJ: 'to cover', TEN: 'to cover', KC: 'to cover' },
+      tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'to cover', ATL: 'to cover', NYJ: 'to cover', TEN: 'to cover', KC: 'to cover' },
     },
   },
   {
@@ -45,14 +45,14 @@ module.exports = [
     scores: { ...beforeSunday, ...earlyFinals, 'TEN@LV': ['7-0', 'Q1', '3:30'] },
     expect: {
       record: '3-2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'],
-      tiles: { UNLV: 'Covered by 17.5', UNC: 'Missed by 3.5', MINN: 'Covered by 2.5', CAR: 'Missed by 0.5', ATL: 'Push', NYJ: 'Covered by 4.5', TEN: 'Covering by 10', KC: 'closed' },
+      tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Lost', ATL: 'Push', NYJ: 'Won', TEN: 'Covering by 10', KC: 'No score yet' },
     },
   },
   {
     name: '4-all-final', at: '2026-12-29T00:30:00-05:00', scores: { ...beforeSunday, ...earlyFinals, ...lateFinals },
     expect: {
       record: '4-3-1', feeds: ['Kalshi live'],
-      tiles: { UNLV: 'Covered by 17.5', UNC: 'Missed by 3.5', MINN: 'Covered by 2.5', CAR: 'Missed by 0.5', ATL: 'Push', NYJ: 'Covered by 4.5', TEN: 'Covered by 10', KC: 'Missed by 3.5' },
+      tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Lost', ATL: 'Push', NYJ: 'Won', TEN: 'Won', KC: 'Lost' },
     },
   },
   {
