@@ -2,6 +2,14 @@
 
 The words this board uses. A word is added here once it's settled. What each one means goes here, not how it's built.
 
+## Choosing
+
+**Lean**: A side the board likes. It belongs to the board until you take it. If you go the other way, the lean stays where it was, so you can see that you disagree.
+*Not:* pick, card pick, best price.
+
+**Pick**: A side you took, either by tapping the team or by taking the board's leans. If you never took one, you had no picks that week, whatever the board liked.
+*Not:* anything the board or a writer chose.
+
 ## Units
 
 **Unit**: What a pick is worth if it wins. A unit isn't money.
