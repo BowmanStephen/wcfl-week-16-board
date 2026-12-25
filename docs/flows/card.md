@@ -10,18 +10,19 @@ More than one can be true. The headline is the first one that is true in this or
 
 | State | What you see | Your one main action | What moves it on |
 |---|---|---|---|
-| 1. Kickoff in under an hour | Which picks aren't in, and how many minutes are left | Put them in on Splash, then mark them in | You mark them in, or kickoff turns them into Missed |
+| 1. Kickoff in under an hour | Which picks aren't in, and how many minutes are left | Put them in on Splash, then mark them in. If a pick's size would sink the card, change the size first | You mark them in, or kickoff turns them into Missed |
 | 2. Missed | Which picks kicked off without being marked in. Their units are free again | Say if each one was in, or that you forgot it | "It was in" puts it on your record at your number. "I forgot it" settles it |
 | 3. Over ten | How many units over | Make a pick smaller, or drop one | The units come back to ten or under |
 | 4. Wrong mix | Your units, and that no legal card has these sizes | Make the one size change it names | The sizes fit a legal card again |
 | 5. Too few games at these sizes | Units left, open games left, and the bigger sizes that still get there | Size up the pick it names | The sizes fit, a pick goes in, or another game kicks off |
 | 6. Can't reach ten | Your units, and that no legal card is left | Put in the picks you still have, if Splash takes them. None if they're all in | Nothing, unless a missed pick turns out to be in |
+| 6a. Take one back out | The only legal cards left need a pick that's in to change, and its game hasn't started | Take it back out at the size it names, and change it on Splash too | It goes back in |
 | 7. Empty | Nothing on your card, and the board's leans | Take the leans | You take a side |
 | 8. Under ten | Units used, units left, and the sizes that would finish it | Take the next lean or size one up | You reach ten, or games run out |
-| 9. Exactly ten | A legal card, and how many picks still have to go in | Put them in on Splash, then mark them in | All of them are in, or a kickoff is under an hour away |
-| 10. Ten, all in | A legal card with nothing left to do | None. Wait for the games | You take a pick back out, or the games end |
+| 9. Exactly ten | A legal card, and how many picks still have to go in | Say why, put it in on Splash, then mark it in | All of them are in, or a kickoff is under an hour away |
+| 10. Ten, all in | A legal card, and how many picks have no reason | Add a reason, or nothing if they all have one | You take a pick back out, or the games end |
 
-A pick with no size counts as not on the card yet. It has to be sized before it can go in.
+A pick with no size counts as not on the card yet. It has to be sized before it can go in, and if the card has no room for it, the headline skips it.
 
 ## One pick's stages
 
@@ -53,7 +54,7 @@ A pick with no size counts as not on the card yet. It has to be sized before it 
 ## What the board can't show
 
 1. **Void and postponed.** Nothing on the page can mark a game as canceled or moved, so its pick stays live with no score.
-2. **Over ten.** The card is blocked at ten, so only a damaged or older save shows it.
+2. **Over ten.** The card is blocked at ten on one device. Two devices that each add a last pick can still go over, and so can a damaged or older save.
 
 In the code, a forgotten pick is a missed one with `forgot` set.
 

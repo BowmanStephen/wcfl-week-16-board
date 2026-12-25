@@ -184,10 +184,11 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 .hl .cov{margin:10px 0 0;grid-template-columns:repeat(3,auto);justify-content:start}.hl .cov .wide{font-size:26px}
 .pt{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--c);color:var(--k);box-shadow:inset 0 0 0 1px var(--hair)}.pt p{min-width:0}.pt b{display:block;font-size:20px;line-height:1.2}.pt small{display:block;font-size:14px;line-height:1.35}.pt>.wide{font-size:40px;white-space:nowrap}.pt .u{grid-column:3;justify-self:end;font-size:14px;font-weight:650}.pt .disc{grid-row:span 2}.pt.none{background:var(--sunk);color:var(--tx)}
 .li.ms1{grid-template-columns:minmax(0,1fr) auto}
+html{scroll-padding:76px 0 24px}.hl:focus{outline:none}.hl:focus-visible{outline:2px solid var(--pm);outline-offset:2px}
 /* One solid button on the Card at a time: the headline's. The rest wait their turn. */
 .hl:has(.go) .take button{background:none;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}.sl .inb:not(.on,.gh,:disabled){background:var(--sunk);color:var(--tx)}
 @media(max-width:799px){.hl .take button{width:100%;min-height:52px;font-size:17px}}
-@media(min-width:800px){.hl{grid-template-columns:auto auto 1fr;align-items:center}.hl .ht,.hl .pt,.hl .hw{grid-column:1/-1}.hl:has(.pt):not(:has(.hw)){grid-template-columns:minmax(0,1fr) auto auto}.hl:has(.pt):not(:has(.hw)) .pt{grid-column:1}.hl .take button{min-height:52px;font-size:17px}.hl .cov{grid-template-columns:repeat(3,auto)}}
+@media(min-width:800px){.hl{grid-template-columns:auto auto 1fr;align-items:center}.hl .ht,.hl .pt,.hl .hw{grid-column:1/-1}.hl:has(.pt):not(:has(.hw)){grid-template-columns:minmax(0,1fr) auto auto}.hl:has(.pt):not(:has(.hw)) .pt{grid-column:1}.hl:has(.pt):has(.rs):not(:has(.hw)) .pt{grid-column:1/-1}.hl .rs{grid-column:1}.hl .take button{min-height:52px;font-size:17px}.hl .cov{grid-template-columns:repeat(3,auto)}}
 /* The slip: one line per pick */
 .meter{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:center;margin-bottom:18px}.meter .wide{font-size:56px;grid-row:span 2}.meter .wide small{font-size:18px;font-stretch:100%;letter-spacing:0;font-weight:600}
 .ten{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;align-self:end}.ten i{height:18px;border-radius:5px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(128 128 128/.45);opacity:.5}.ten .in{opacity:1}.ten .no{background:none;opacity:1;box-shadow:inset 0 0 0 1.5px var(--ln)}.ms{font-size:15px;font-weight:600;align-self:start}
@@ -493,7 +494,7 @@ const kxAge=g=>{const t=pre(g).kxAt;return!shutAt(g)&&t&&fresh(t)?'':stampET(t||
 const aged=(n,t)=>t?n+`<small>${t}</small>`:n;
 const at=t=>new Date(t).toLocaleTimeString('en-US',{...tz,hour:'numeric',minute:'2-digit'})+' ET';
 const feeds=()=>[['p','Polymarket',N.pmAt,M.stamp],['k','Kalshi',N.kxAt,KX_AT],['b','Sportsbooks',Math.max(0,...D.games.map(g=>g.bt||0)),D.stamp]].filter(x=>x[0]!='k'||onKalshi()).map(([c,n,t,s])=>`<span class="${t&&fresh(t)?'on':''}"><i class="${c}"></i>${n} ${t&&fresh(t)?'live':t?'as of '+at(t):'as of '+stampET(s)+' ET'}</span>`).join('');
-function next(){const w=waiting(),same=w.filter(g=>g.t==w[0].t),soon=w[0]&&minutesTo(w[0])<=60;$('#next').classList.toggle('hot',!!soon);
+function next(){const w=canGoIn(),same=w.filter(g=>g.t==w[0].t),soon=w[0]&&minutesTo(w[0])<=60;$('#next').classList.toggle('hot',!!soon);
 const g=w[0]||D.games.filter(g=>!shutAt(g)).sort((a,b)=>new Date(a.t)-new Date(b.t))[0];if(!g)return Parts.kickoff();const n=D.games.filter(x=>x!=g&&x.t==g.t).length;
 return Parts.kickoff({minutes:minutesTo(g),says:w[0]?`Put ${nameOf(g,myPick(g).side)}${same.length>1?` and ${same.length-1} more`:''} in within`:`${E(g.a.nm)} at ${E(g.h.nm)}${n?` and ${n} more close`:' closes'} in`})}
 const moves=()=>`<p class="key" style="margin-top:16px"><span><i class="p"></i>NFL</span><span><i class="b"></i>College</span><span class="mu">Win rate, with 50% marked</span></p>${[['Half a point',.52,.524],['1 to 2.5 points',.553,.542],['3 points or more',.607,.583]].map(r=>{const x=v=>(v-.48)/.14*100;return `<div class="mv"><span>${r[0]}</span><div class="tk" aria-hidden="true"><s style="left:${x(Math.min(r[1],r[2]))}%;width:${Math.abs(x(r[1])-x(r[2]))}%"></s><u style="left:${x(.5)}%"></u><i class="b" style="left:${x(r[2])}%"></i><i class="p" style="left:${x(r[1])}%"></i></div><span class="sm">${pc(r[1])} and ${pc(r[2])}</span></div>`}).join('')}`;
@@ -563,8 +564,9 @@ const key=n=>n.id||n.dataset?.d;
 function fill(a,B){const keep=new Set(B.map(key).filter(Boolean)),old=new Map();for(const e of [...a.children]){const k=key(e);if(k)keep.has(k)?old.set(k,e):e.remove()};
 let c=a.firstChild;for(const n of B){const k=old.get(key(n));if(k){while(c&&c!=k&&!key(c)){const x=c.nextSibling;c.remove();c=x}if(c==k)c=c.nextSibling;else a.insertBefore(k,c);morph(k,n)}
 else if(!c||key(c))a.insertBefore(n,c);else{const x=c.nextSibling;morph(c,n);c=x}}while(c){const x=c.nextSibling;c.remove();c=x}}
-const put=(q,h)=>{const t=document.createElement('template');t.innerHTML=h;const a=document.activeElement,game=a.closest('article'),li=a.closest('.li')?.dataset.d;fill($(q),[...t.content.childNodes]);if(game?.isConnected&&(!a.isConnected||a.disabled))game.focus({preventScroll:true});else if(a!=document.activeElement&&a.isConnected)a.focus({preventScroll:true});
+const put=(q,h)=>{const t=document.createElement('template');t.innerHTML=h;const a=document.activeElement,game=a.closest('article'),li=a.closest('.li')?.dataset.d,head=a.closest('.hl');fill($(q),[...t.content.childNodes]);if(game?.isConnected&&(!a.isConnected||a.disabled))game.focus({preventScroll:true});else if(a!=document.activeElement&&a.isConnected)a.focus({preventScroll:true});
 // A pick missed while you were on its line moves up to its Missed note, and the keyboard goes with it. The note takes no typing, so nothing gets pressed by accident.
+else if(head&&!a.isConnected)$('.hl')?.focus({preventScroll:true});
 else if(li&&!a.isConnected)$(`[data-d="${li.replace('s','m')}"]`)?.focus({preventScroll:true})};
 // Games get shorter and change places when they kick off, end, or trade places. Hold the page still around what you're looking at:
 // the open game in view, or the one under the pointer, or else whichever would move least,
@@ -637,7 +639,7 @@ const inView=(v,g)=>v!='pm'&&v!='how'&&v!='review'&&(v=='best'?!shutAt(g):T.find
 // The history entry remembers how far down you were and what was open, so Back and refresh land where you left.
 let saving;const keep=()=>{clearTimeout(saving);try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'')}catch{}};
 addEventListener('scroll',()=>{if(!D)return;clearTimeout(saving);saving=setTimeout(keep,250)},{passive:true});addEventListener('pagehide',()=>D&&keep());history.scrollRestoration='manual';
-function visit(v,g){chosen=true;flash=gone=null;entered=[];keep();try{history.pushState(null,'',address(v,g))}catch{}f=v;took=null;const top=$('#nav').getBoundingClientRect().top<=0;draw();if(top&&!g)scrollTo(0,$('#nav').nextElementSibling.offsetTop-64)}
+function visit(v,g){chosen=true;flash=gone=null;entered=[];keep();try{history.pushState(null,'',address(v,g))}catch{}f=v;took=null;const top=$('#nav').getBoundingClientRect().top<=0;draw();if(document.activeElement==document.body)$('#nav [aria-current]')?.focus({preventScroll:true});if(top&&!g)scrollTo(0,$('#nav').nextElementSibling.offsetTop-64)}
 function pin(g){chosen=true;try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'',address(f,g))}catch{}}
 // Your games are the ones you picked. The board opens on Live from the first kickoff to the last final, then on Review, and on Card otherwise.
 function startView(){const L=picked(),recent=g=>shutAt(g)&&Date.now()-new Date(g.t)<18e6;if(!L.length)return'card';return L.every(g=>phase(g)==2)?'review':L.some(g=>phase(g)==0||recent(g))?'live':'card'}

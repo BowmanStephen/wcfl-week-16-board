@@ -22,7 +22,7 @@ const Parts = {
   meter({ picks = [], says = 'Nothing on your card yet.' } = {}) {
     const used = picks.reduce((n, p) => n + (p.units || 0), 0);
     const filled = picks.map(p => `<i style="${p.tone || ''}" class="${p.in ? 'in' : ''}"></i>`.repeat(p.units || 0)).join('');
-    return `<div class="meter"><p class="wide">${used}<small> of 10</small></p><div class="ten" aria-hidden="true">${filled}${'<i class="no"></i>'.repeat(Math.max(0, 10 - used))}</div><p class="ms" role="status">${says}</p></div>`;
+    return `<div class="meter" data-d="meter"><p class="wide">${used}<small> of 10</small></p><div class="ten" aria-hidden="true">${filled}${'<i class="no"></i>'.repeat(Math.max(0, 10 - used))}</div><p class="ms" role="status">${says}</p></div>`;
   },
 
   // A countdown to a kickoff.

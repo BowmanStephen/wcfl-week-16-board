@@ -66,15 +66,23 @@ const Rules = {
     return best && { change: best.change, add: best.add };
   },
 
+  // A list of sizes with some of them taken away.
+  without(sizes, gone) {
+    const left = [...sizes];
+    for (const u of gone) left.splice(left.indexOf(u), 1);
+    return left;
+  },
+
   // The one thing to say first about a card. A kickoff can't wait, so it comes before a missed pick, and both come before the units.
   // `minutes` is how long until the next pick that isn't in kicks off. The states are described in docs/flows/card.md.
-  headline({ in: kept, out, open, superUsed, missed = 0, minutes = Infinity }) {
+  // `back` lists the sizes, out of `in`, that can still come back out because their games haven't started.
+  headline({ in: kept, out, open, superUsed, missed = 0, minutes = Infinity, back = [] }) {
     if (minutes <= 60) return 'hour';
     if (missed) return 'missed';
     const { state } = Rules.card([...kept, ...out], open, superUsed);
     if (state == 'complete') return out.length ? 'ten' : 'done';
+    if (!Rules.plan(kept, out, open, superUsed)) return Rules.plan(Rules.without(kept, back), [...out, ...back], open, superUsed) ? 'back' : state == 'over' && !back.length ? 'over' : 'dead';
     if (state == 'over') return 'over';
-    if (!Rules.plan(kept, out, open, superUsed)) return 'dead';
     return state == 'short' ? 'few' : state;
   },
 

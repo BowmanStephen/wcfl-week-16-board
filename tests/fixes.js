@@ -105,7 +105,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       ok('and the size it names can be picked', /2 units left\. Finish with a 2\./.test(await text(page, '.ms')), await text(page, '.ms'));
       await page.click(`[data-d=s${id('DAL')}] [data-u="1"]`); await settle(page);
       await page.click(`[data-d=s${id('DAL')}] [data-x=in]`);
-      ok("once it's in, ten is out of reach", /can't reach ten/.test(await text(page, '.hl')), await text(page, '.hl'));
+      ok("once it's in, it has to come back out to get there", /^Take Cowboys back out, make it a 3 and add a 2/.test(await text(page, '.hl')), await text(page, '.hl'));
     },
     async forgotIt() {
       const page = await board('2026-12-27T18:30:00Z', { ATL: [1], NYJ: [1], KC: [2] });
