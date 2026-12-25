@@ -168,15 +168,18 @@ const KS={"401873141":[0.375,0.475],"401873142":[0.625,0.565,0.465],"401873143":
 const RELAY='https://wcfl-kalshi-relay.vercel.app/api/kalshi';
 const N={pm:{},pmAt:0,kx:{},kxAt:0,sc:{}};
 for(const i in KS)N.kx[X[i].k.w]=KS[i][0],X[i].k.c.forEach((c,j)=>N.kx[c[1]]=KS[i][j+1]);
+const KQ={...N.kx},W={};
 const shutAt=g=>Date.now()>=new Date(g.t),fresh=t=>Date.now()-t<9e4;
+// Prices for a game that hasn't started, or its last ones before kickoff once it has.
+const pre=g=>shutAt(g)?W[g.id]||{pm:{},pmAt:0,kx:KQ}:N;
 // Chance the home side covers, from a set of quotes.
 function homeCover(g,list,q){const at=x=>{const r=list.find(r=>r[0]==x),v=r&&q[r[1]];return v==null?null:r[2]?v:1-v};
 if(g.cs%1)return at(g.cs);const a=at(g.cs-.5),b=at(g.cs+.5);return a==null||b==null?null:a/(a+1-b)}
 const flip=(g,t,h)=>h==null?null:t==g.h.ab?h:1-h;
 const nowCover=(g,t)=>flip(g,t,homeCover(g,X[g.id].c,N.pm)),kxCover=(g,t)=>flip(g,t,homeCover(g,X[g.id].k.c,N.kx));
 const winQ=(g,t,v)=>v==null?null:t==g.a.ab?v:1-v,nowWin=(g,t)=>winQ(g,t,N.pm[X[g.id].w]),kxWin=(g,t)=>winQ(g,t,N.kx[X[g.id].k.w]);
-// Win chance through the week, with the live price on the end until kickoff.
-const series=g=>{const h=M.g[g.id].h,v=N.pm[X[g.id].w];return v==null||shutAt(g)?h:[...h,[(Date.now()/1000-M.base)/3600,Math.round(v*1000)]]};
+// Win chance through the week, ending on the live price, or the last one before kickoff.
+const series=g=>{const h=M.g[g.id].h,q=pre(g),v=q.pm[X[g.id].w];return v==null?h:[...h,[(q.pmAt/1000-M.base)/3600,Math.round(v*1000)]]};
 // Score, from the side's point of view. Polymarket lists football scores away first.
 function standing(g,t){const s=N.sc[g.id];if(!s)return null;const m=(t==g.h.ab?1:-1)*(s.h-s.a)+(t==g.h.ab?g.cs:-g.cs),n=Math.abs(m);
 return{...s,m,word:s.end?m>0?`Covered by ${n}`:m<0?`Missed by ${n}`:'Push':m>0?`Covering by ${n}`:m<0?`Short by ${n}`:'Right on the number'}}
@@ -189,9 +192,9 @@ N.pm=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,+v]).filter(e=>e[1]>=0
 async function pollScores(){const L=D.games.filter(g=>shutAt(g)&&!N.sc[g.id]?.end);if(!L.length)return;
 const r=await get('https://gamma-api.polymarket.com/events/keyset?include_markets=false&limit=50&'+L.map(g=>'slug='+X[g.id].s).join('&'));
 for(const e of r.events||[]){const g=L.find(g=>X[g.id].s==e.slug),m=/^(\d+)-(\d+)$/.exec(e.score||'');if(g&&m&&(e.live||e.ended))N.sc[g.id]={a:+m[1],h:+m[2],p:e.period||'',c:e.elapsed||'',end:!!e.ended}}}
-async function pollKx(){if(!RELAY)return;const r=await get(RELAY);for(const k in r.m)N.kx[k]=r.m[k];N.kxAt=Date.parse(r.t)}
+async function pollKx(){if(!RELAY)return;const r=await get(RELAY);N.kx={...N.kx,...r.m};N.kxAt=Date.parse(r.t)}
 let polling=0;
-async function poll(){if(document.hidden||polling)return;polling=1;await Promise.allSettled([pollPm(),pollScores(),pollKx()]);polling=0;draw()}
+async function poll(){if(document.hidden||polling)return;polling=1;await Promise.allSettled([pollPm(),pollScores(),pollKx()]);polling=0;for(const g of D.games)if(!shutAt(g))W[g.id]={...N};draw()}
 
 const T=[['card','Card',g=>g.card],['all','All',()=>1],['nfl','NFL',g=>g.lg=='NFL'],['cfb','College',g=>g.lg=='CFB'],['best','Best prices',best],['pm','Live markets',g=>M.g[g.id]],['mine','My picks',g=>P['pick:'+g.id]],['how','What works',()=>0]];
 const line=(g,s)=>sg(s==g.h.ab?g.cs:-g.cs),ml=n=>n>0?'+'+n:n;
@@ -203,7 +206,7 @@ const pc=n=>(n*100).toFixed(1)+'%',usd=n=>'$'+n.toLocaleString('en-US');
 const stampET=t=>new Date(t).toLocaleString('en-US',{...tz,weekday:'short',hour:'numeric',minute:'2-digit'});
 const focusTeam=g=>P['pick:'+g.id]||g.card?.s||g.side;
 const winOf=(g,t,p)=>(t==g.a.ab?p:1000-p)/1000;
-const rung=(g,x)=>{const r=M.g[g.id].c.find(r=>r[0]==x),y=!shutAt(g)&&X[g.id].c.find(r=>r[0]==x),v=y&&N.pm[y[1]];return r&&y&&v!=null?[x,Math.round((y[2]?v:1-v)*1000),r[2]]:r};
+const rung=(g,x)=>{const r=M.g[g.id].c.find(r=>r[0]==x),y=X[g.id].c.find(r=>r[0]==x),v=y&&pre(g).pm[y[1]];return r&&y&&v!=null?[x,Math.round((y[2]?v:1-v)*1000),r[2]]:r};
 // Whole numbers can push, so use the half points either side and leave the push out.
 function pmCover(g,t){let h;if(g.cs%1){h=rung(g,g.cs)[1]/1000}else{const a=rung(g,g.cs-.5)[1],b=1000-rung(g,g.cs+.5)[1];h=a/(a+b)}return t==g.h.ab?h:1-h}
 const pmDollars=g=>g.cs%1?rung(g,g.cs)[2]:rung(g,g.cs-.5)[2]+rung(g,g.cs+.5)[2];
@@ -245,11 +248,10 @@ if(g.picks.length)h+=row('ESPN picks','Untested',`${n} of ${g.picks.length} on $
 if(g.pub){const home=t==g.h.ab;h+=row('Public','Untested',`${home?g.pub.t:100-g.pub.t}% of bets, ${home?g.pub.m:100-g.pub.m}% of money`,['Context','eh'])}return h}
 const edge=(g,t,m)=>(t==g.h.ab?1:-1)*(m+g.cs),fpiEdge=(g,t)=>g.fpi[2]==t?g.fpi[3]:g.fpi[2]=='Push'?0:-g.fpi[3];
 function pmKey(g,t){for(const k of[3,7])for(const s of[1,-1]){const a=rung(g,s*k-.5),b=rung(g,s*k+.5);if(a&&b){const d=(b[1]-a[1])/10;return `<p>A final margin of exactly ${k} matters here. Going from ${sg(t==g.h.ab?a[0]:-a[0])} to ${sg(t==g.h.ab?b[0]:-b[0])} moves ${t}'s chance to cover by ${d.toFixed(1)} points.</p>`}}return''}
-const live=g=>fresh(N.pmAt)&&!shutAt(g),preKx=(g,t)=>KS[g.id]?shutAt(g)?flip(g,t,homeCover(g,X[g.id].k.c,KQ)):kxCover(g,t):null;
-const KQ={...N.kx};
+const live=g=>fresh(N.pmAt)&&!shutAt(g),preKx=(g,t)=>KS[g.id]?flip(g,t,homeCover(g,X[g.id].k.c,pre(g).kx)):null;
 const whose=g=>P['pick:'+g.id]?'your pick':g.card?'the card pick':'the side the board leans to';
 function pmPanel(g){const m=M.g[g.id],t=focusTeam(g),nm=team(g,t).nm,v=series(g).map(x=>winOf(g,t,x[1])),mv=pmMove(g,t)*100,d=pmDollars(g),key=pmKey(g,t);
-return `<div class="pm" style="${tone(t)}"><p class="mu">Shown for ${E(nm)} ${line(g,t)}, ${whose(g)}. ${live(g)?'Prices are live.':`Prices are from ${m.k?'kickoff':stampET(M.stamp)+' ET'}.`}</p>
+return `<div class="pm" style="${tone(t)}"><p class="mu">Shown for ${E(nm)} ${line(g,t)}, ${whose(g)}. ${live(g)?'Prices are live.':`Prices are from ${pre(g).pmAt?at(pre(g).pmAt):m.k?'kickoff':stampET(M.stamp)+' ET'}.`}</p>
 <div><h3>Chance to win, past week</h3><p class="mu" data-rd="${g.id}">${E(nm)} ${Math.abs(mv)<.05?'is unchanged at':(mv>0?'rose':'fell')+' from '+pc(v[0])+' to'} ${pc(v.at(-1))}. High ${pc(Math.max(...v))}, low ${pc(Math.min(...v))}.</p>${pmChart(g,t)}</div>
 <div><h3>Chance to cover at each spread</h3><p class="mu">Your number is in color.${g.cs%1?'':' It can push, so its figure leaves pushes out.'}${m.k?'':` By ${stampET(M.stamp)} ET, ${usd(d)} had traded at this number and ${usd(m.v)} on the winner.${d<1000?' That is thin, so trust the sportsbooks more.':''}`}</p>${pmRungs(g,t)}</div>
 ${key?`<div class="full"><h3>What the key number is worth</h3>${key}</div>`:''}
@@ -314,7 +316,10 @@ if(a.matches('.ch:hover'))return;
 for(const x of [...a.attributes])if(!b.hasAttribute(x.name)&&x.name!='open')a.removeAttribute(x.name);
 for(const x of b.attributes)if(a.getAttribute(x.name)!=x.value&&!(x.name=='class'&&a.classList.contains('v')))a.setAttribute(x.name,x.value);
 fill(a,[...b.childNodes])}
-function fill(a,B){const A=[...a.childNodes];B.forEach((n,i)=>A[i]?morph(A[i],n):a.append(n));A.slice(B.length).forEach(n=>n.remove())}
+// Games are matched by id, so one that stays on the page keeps its open panels when others come and go.
+function fill(a,B){const keep=new Set(B.map(n=>n.id).filter(Boolean)),old=new Map();for(const e of [...a.children])if(e.id)keep.has(e.id)?old.set(e.id,e):e.remove();
+let c=a.firstChild;for(const n of B){const k=n.id&&old.get(n.id);if(k){while(c&&c!=k&&!c.id){const x=c.nextSibling;c.remove();c=x}if(c==k)c=c.nextSibling;else a.insertBefore(k,c);morph(k,n)}
+else if(!c||c.id)a.insertBefore(n,c);else{const x=c.nextSibling;morph(c,n);c=x}}while(c){const x=c.nextSibling;c.remove();c=x}}
 const put=(q,h)=>{const t=document.createElement('template');t.innerHTML=h;fill($(q),[...t.content.childNodes])};
 let shown;
 function draw(){
