@@ -1,6 +1,7 @@
-// The made-up Sunday, at ten moments. Every score here is invented, and none of it is loaded by the board.
+// The made-up Sunday, at thirteen moments. Every score here is invented, and none of it is loaded by the board.
 // Scores are away first, the way Polymarket sends them. `end` is a final. `at` is Eastern time.
 // `picks` are the sides you tapped, if any. `expect` is what the board has to say, worked out by hand from the scores and the contest numbers.
+// `opens` is the place the board picks by itself (Card if it isn't given), and `view` is the one to check instead of Card.
 // `lists` is the headings down the game list, each with how many games it holds.
 const F = 'end';
 
@@ -73,7 +74,7 @@ module.exports = [
   },
   {
     // You took the Steelers against the board's Panthers, and Tulane, which isn't on the board's card at all.
-    name: '7-your-own-picks', at: '2026-12-27T16:26:00-05:00',
+    name: '7-your-own-picks', opens: 'live', at: '2026-12-27T16:26:00-05:00',
     picks: { 'CAR@PIT': 'PIT', 'WYO@TULN': 'TULN', 'MINN@UCF': 'MINN', 'TB@ATL': 'ATL', 'JAX@DAL': 'DAL' },
     scores: { ...beforeSunday, ...earlyFinals, 'CAR@PIT': ['24-10', F] },
     expect: {
@@ -93,5 +94,32 @@ module.exports = [
   {
     name: '10-scores-back', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['scores'], cutFor: 300, back: true,
     expect: { record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: afternoonTiles },
+  },
+  {
+    // Ten units in. The Patriots are in at a better number than the board now shows, the Dolphins never went in,
+    // and the Falcons and Panthers are both within a point of flipping.
+    name: '11-your-entries', opens: 'live', view: 'live', at: '2026-12-27T14:20:00-05:00', scores: afternoon,
+    entries: {
+      'SDSU@UNLV': ['UNLV', -4.5, 3], 'ILL@UNC': ['UNC', -6.5, 1], 'CLE@BAL': ['CLE', 9.5, 1], 'CAR@PIT': ['CAR', -2.5, 2],
+      'TB@ATL': ['ATL', 3, 1], 'NE@NYJ': ['NE', 4.5, 1], 'SF@KC': ['KC', 3.5, 1],
+    },
+    picks: { 'LAC@MIA': 'LAC' },
+    expect: {
+      record: 'You 1-1 The board 2-1, 2 units won', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: {},
+      stakes: 'Your units 3 won 5 live 1 to come 1 lost',
+      yours: ['Your ATL On the number', 'Your CAR Covering by 0.5', 'Your CLE Covering by 6.5', 'Your NE Covering by 8.5'],
+    },
+  },
+  {
+    name: '12-your-entries-final', opens: 'review', at: '2026-12-29T00:30:00-05:00', scores: { ...beforeSunday, ...earlyFinals, ...lateFinals },
+    entries: { 'SDSU@UNLV': ['UNLV', -4.5, 3], 'CAR@PIT': ['CAR', -2.5, 2], 'TB@ATL': ['ATL', 3, 1], 'NE@NYJ': ['NE', 7.5, 1], 'SF@KC': ['KC', 3.5, 1], 'NYG@DET': ['DET', -9.5, 1], 'CLE@BAL': ['CLE', 9.5, 1] },
+    expect: {
+      record: 'You 3-3-1 The board 4-3-1', feeds: ['Kalshi live'], stakes: 'Your units 5 won 0 live 0 to come 4 lost 1 pushed',
+      tiles: { UNLV: 'Won', CAR: 'Lost', ATL: 'Push', KC: 'Lost' },
+    },
+  },
+  {
+    name: '13-nothing-started', at: '2026-12-24T12:00:00-05:00', scores: {}, entries: { 'SDSU@UNLV': ['UNLV', -4.5, 3] },
+    expect: { record: '', feeds: [], stakes: '', tiles: { UNLV: 'to cover' } },
   },
 ];

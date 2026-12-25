@@ -1,7 +1,7 @@
 // Kickoff prices and the Review page, with made-up prices, scores and entries.
 // Run: node tests/review.js            add a folder to save screenshots there
 const { chromium } = require('playwright');
-const { HOST, serve } = require('./serve.js');
+const { HOST, serve, go } = require('./serve.js');
 const week = require('../weeks/16.json');
 
 const shots = process.argv[2];
@@ -59,7 +59,7 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     ok('it stops at kickoff', kept.home == .6 && kept.at < Date.parse('2026-12-27T18:00:00Z'), kept);
     await b.open(); await b.pass(60e3);
     ok('a refresh after kickoff leaves it alone', JSON.stringify(await k()) == JSON.stringify(kept), await k());
-    await b.page.click('[data-f=nfl]'); await b.page.click(`[data-open="${id.CAR}"]`);
+    await go(b.page, 'nfl'); await b.page.click(`[data-open="${id.CAR}"]`);
     ok('and the game still shows it', /Panthers −?-?2.5 was 40.0% to cover at kickoff, seen at 12:5\d PM ET/.test(await b.page.innerText('#g' + id.CAR)), await b.page.innerText('#g' + id.CAR));
     feeds.home = .55; await b.page.context().close();
   }
@@ -67,7 +67,7 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     const b = await board(browser, '2026-12-27T16:00:00Z', { ['pick:' + id.CAR]: 'CAR' });
     await b.page.clock.setSystemTime(new Date('2026-12-27T18:05:00Z')); await b.open();
     ok('a board that was closed near kickoff has no price', !(await b.saved())['kick:' + id.CAR]);
-    await b.page.click('[data-f=nfl]'); await b.page.click(`[data-open="${id.CAR}"]`);
+    await go(b.page, 'nfl'); await b.page.click(`[data-open="${id.CAR}"]`);
     ok('and says so', /No kickoff price/.test(await b.page.innerText('#g' + id.CAR)));
     await b.page.context().close();
   }
@@ -98,7 +98,7 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
   };
   for (const width of [390, 1280]) for (const scheme of ['light', 'dark']) {
     const { page, saved, open } = await board(browser, late, losing, width, scheme);
-    await page.click('[data-f=review]');
+    await go(page, 'review');
     const text = await page.innerText('#list'), section = async s => page.locator(`[data-d=rvs-${s}]`).innerText();
     ok('the big number is how many were better than even', /^5 of 6/.test(text), text.slice(0, 200));
     ok('a losing week with good numbers says so', /You went 1-4-1 and won 1 unit\. Good numbers, bad bounces/.test(text), text.slice(0, 300));
@@ -112,14 +112,14 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
       await page.locator('#ans').pressSequentially('Yes, same <b>number</b>');
       await page.clock.runFor(70000);
       ok('typing survives a price update', await page.inputValue('#ans') == 'Yes, same <b>number</b>' && await page.evaluate(() => document.activeElement.id == 'ans'));
-      await open(); await page.click('[data-f=review]');
+      await open(); await go(page, 'review');
       ok('the answer is saved', await page.inputValue('#ans') == 'Yes, same <b>number</b>', await saved());
     }
     await page.context().close();
   }
   const says = async (name, now, save, want, not) => {
     const { page } = await board(browser, now, save);
-    await page.click('[data-f=review]');
+    await go(page, 'review');
     const text = await page.innerText('#list');
     ok(name, want.test(text) && !not?.test(text), text);
     await page.context().close();

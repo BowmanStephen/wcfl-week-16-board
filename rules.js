@@ -54,6 +54,13 @@ const Rules = {
     return { good, outcome };
   },
 
+  // Where the staked units are, from a list of {stage, state, units}. The five figures add up to the units on every pick that is in.
+  // A missed pick was never staked, so it isn't counted.
+  stakes(picks) {
+    const sum = is => picks.filter(is).reduce((n, p) => n + (p.units || 0), 0), ended = state => p => p.stage == 'graded' && p.state == state;
+    return { won: sum(ended('won')), live: sum(p => p.stage == 'live'), toCome: sum(p => p.stage == 'in'), lost: sum(ended('lost')), pushed: sum(ended('push')) };
+  },
+
   // Wins, losses, pushes and units earned, from a list of {state, units}. Anything not finished is left out.
   record(picks) {
     const count = state => picks.filter(p => p.state == state).length;

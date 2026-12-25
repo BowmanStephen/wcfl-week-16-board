@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
-const { HOST, serve } = require('./serve.js');
+const { HOST, serve, go } = require('./serve.js');
 
 const root = path.join(__dirname, '..');
 const NOW = new Date('2026-12-25T05:00:00Z');
@@ -32,7 +32,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     const open = async (query = '') => { await page.goto(HOST + '/' + query); await page.waitForSelector('article, .unit, [data-retry]') };
     return { page, open };
   }
-  const tabs = page => page.$$eval('#nav button', bs => bs.map(b => b.dataset.f));
+  const tabs = async page => (await go(page, 'all'), page.$$eval('#sub button', bs => bs.map(b => b.dataset.f)));
 
   for (const width of [390, 1280]) {
     const { page, open } = await board(withWeek17, width);
@@ -41,20 +41,20 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     ok('a week with no college games has no College tab', !(await tabs(page)).includes('cfb'), await tabs(page));
     ok('a week with no Kalshi markets says nothing about Kalshi feeds', !(await page.innerText('#feeds')).includes('Kalshi'), await page.innerText('#feeds'));
     for (const tab of await tabs(page)) {
-      await page.click(`[data-f=${tab}]`);
+      await go(page, tab);
       if (tab == 'all') {
         ok('it has its two games', await page.locator('article').count() == 2);
         for (const row of await page.$$('[data-open]')) await row.click();
       }
     }
-    await page.click('[data-f=nfl]');
+    await go(page, 'nfl');
     await page.click('[data-s=CAR]');
     ok('a pick can be made', /1 picked/.test(await page.innerText('#txt')), await page.innerText('#txt'));
 
     await open('?week=16');
     ok('an earlier week still opens', await page.textContent('h1') == 'WCFL Week 16 board', await page.textContent('h1'));
     ok("Week 17's pick isn't in Week 16", !/CAR/.test(await page.innerText('#txt')) && await page.evaluate(() => !picked().length));
-    await page.click('[data-f=nfl]');
+    await go(page, 'nfl');
     await page.click('[data-s=KC]');
     await open();
     ok("Week 16's pick isn't in Week 17", await page.evaluate(() => picked().map(g => P['pick:' + g.id]).join()) == 'CAR', await page.innerText('#txt'));

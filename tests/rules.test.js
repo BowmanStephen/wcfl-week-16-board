@@ -108,3 +108,11 @@ test('no kickoff price or no result means no second grade', () => {
     assert.deepEqual(Rules.review(state, kick), { good: null, outcome: null });
   }
 });
+
+test('staked units are won, live, to come, lost or pushed, and add up', () => {
+  const p = (stage, state, units) => ({ stage, state, units });
+  const got = Rules.stakes([p('graded', 'won', 3), p('graded', 'lost', 2), p('graded', 'push', 1), p('live', 'short', 1), p('live', undefined, 1), p('in', undefined, 1), p('graded', 'won', 1), p('missed', undefined, 2)]);
+  assert.deepEqual(got, { won: 4, live: 2, toCome: 1, lost: 2, pushed: 1 });
+  assert.equal(Object.values(got).reduce((a, b) => a + b), 10);
+  assert.deepEqual(Rules.stakes([p('live', 'covering', null)]), { won: 0, live: 0, toCome: 0, lost: 0, pushed: 0 });
+});
