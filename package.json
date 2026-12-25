@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "description": "Tests only. The board itself has no build step: open index.html.",
+  "scripts": {
+    "test": "node --test tests/rules.test.js",
+    "practice": "node tests/practice/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

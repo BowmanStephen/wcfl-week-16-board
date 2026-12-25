@@ -163,6 +163,7 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 <section><h3>Published research</h3><p><a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0287601" target="_blank" rel="noopener">Dmochowski, 2023</a> studied more than 5,000 NFL games and found that a line just one point off is usually enough to make a bet worth making. <a href="https://arxiv.org/abs/1710.02824" target="_blank" rel="noopener">Kaunitz and others, 2017</a> profited on soccer by using the market's own average odds to spot outliers, not by building a better model. Bookmakers then limited their accounts.</p></section>
 <section><h3>What this can't tell you</h3><p>The test uses opening and late lines recorded by Prediction Tracker, not your contest's lines. Even a real 53% edge loses often over a single week.</p></section></div></template>
 <div id="slip"><div><p id="txt" aria-live="polite"></p><button id="cp" aria-describedby="txt">Copy picks</button></div></div>
+<script src="rules.js"></script>
 <script>
 const pi={state:(()=>{const K='wcfl-week-16';let v={},f=()=>{};try{v=JSON.parse(localStorage.getItem(K))||{}}catch{}return{watch(g){f=g;g(v)},change(g){g(v);try{localStorage.setItem(K,JSON.stringify(v))}catch{}f(v)}}})()};
 
@@ -190,8 +191,10 @@ const winQ=(g,t,v)=>v==null?null:t==g.a.ab?v:1-v,nowWin=(g,t)=>winQ(g,t,N.pm[X[g
 // Win chance through the week, ending on the live price, or the last one before kickoff.
 const series=g=>{const h=M.g[g.id].h,q=pre(g),v=q.pm[X[g.id].w];return v==null?h:[...h,[(q.pmAt/1000-M.base)/3600,Math.round(v*1000)]]};
 // Score, from the side's point of view. Polymarket lists football scores away first.
-function standing(g,t){const s=N.sc[g.id];if(!s)return null;const m=(t==g.h.ab?1:-1)*(s.h-s.a)+(t==g.h.ab?g.cs:-g.cs),n=Math.abs(m);
-return{...s,m,word:s.end?m>0?`Covered by ${n}`:m<0?`Missed by ${n}`:'Push':m>0?`Covering by ${n}`:m<0?`Short by ${n}`:'Right on the number'}}
+const sideOf=(g,t)=>t==g.h.ab?'home':'away';
+const STANDS={won:n=>`Covered by ${n}`,lost:n=>`Missed by ${n}`,push:()=>'Push',covering:n=>`Covering by ${n}`,short:n=>`Short by ${n}`,even:()=>'Right on the number'};
+function standing(g,t){const s=N.sc[g.id];if(!s)return null;const side=sideOf(g,t),{state,margin}=Rules.grade({side,number:Rules.numberFor(side,g.cs)},{home:s.h,away:s.a,final:s.end});
+return{...s,m:margin,state,word:STANDS[state](Math.abs(margin))}}
 const clock=s=>s.end?'Final':[s.p=='HT'?'Halftime':s.p,s.p=='HT'?'':s.c].filter(Boolean).join(' ');
 
 const get=async(u,o)=>{const r=await fetch(u,{...o,signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error(r.status);return r.json()};
@@ -228,7 +231,7 @@ let polling=0;
 async function poll(){if(document.hidden||polling)return;polling=1;await Promise.allSettled([pollPm(),pollScores(),pollKx(),pollBooks()]);polling=0;for(const g of D.games)if(!shutAt(g))W[g.id]={...N};draw()}
 
 const T=[['card','Card',g=>g.card],['all','All',()=>1],['nfl','NFL',g=>g.lg=='NFL'],['cfb','College',g=>g.lg=='CFB'],['best','Edges',g=>edgeOf(g).x>0],['pm','Live markets',g=>M.g[g.id]],['mine','My picks',g=>P['pick:'+g.id]],['how','What works',()=>0]];
-const line=(g,s)=>sg(s==g.h.ab?g.cs:-g.cs),ml=n=>n>0?'+'+n:n;
+const line=(g,s)=>sg(Rules.numberFor(sideOf(g,s),g.cs)),ml=n=>n>0?'+'+n:n;
 function wx(g){if(g.roof=='dome')return['Indoors',0];if(g.roof=='roof')return['Retractable roof',0];const w=g.wx;const a=[w.t+'°F'];let b=0;if(w.g>=25){a.push('gusts '+w.g+' mph');b=1}else a.push('wind '+w.w+' mph');if(w.pp>=30)a.push(w.pp+'% rain');if(w.pp>=50)b=1;return[a.join(', '),b]}
 const last=t=>t.last.map(x=>{const r=x.pf>x.pa?'W':x.pf<x.pa?'L':'T';return `${r} ${x.pf}-${x.pa} ${x.ha=='home'?'vs':'at'} ${E(x.op)} (${sg(x.sp)}, ${x.r=='W'?'covered':x.r=='L'?'missed':'push'})`}).join('; ');
 const by=(g,m)=>m==0?'even':(m>0?g.h.ab:g.a.ab)+' by '+Math.abs(m);function pub(g){const p=g.pub;if(!p)return'No data';const h=p.t>=50;return `${h?g.h.ab:g.a.ab} ${h?p.t:100-p.t}% of bets<br>${h?p.m:100-p.m}% of money`}
@@ -357,7 +360,7 @@ ${g.wx?`<dt>Forecast</dt><dd>${E(g.ven)}, ${E(g.city)}. Open-Meteo: ${g.wx.t}°F
 
 // The card: ten columns' worth of width, one per unit
 const units=()=>`${tally()}<div class="units">${D.games.filter(g=>g.card).map((g,i)=>{const t=g.card.s,u=g.card.u;return `<button class="unit${u>1?' u2':''}" data-jump="${g.id}" style="${tone(t)};--i:${i}"><span class="hd">${disc(team(g,t))}<span>${E(team(g,t).nm)}<small>${u} unit${u>1?'s':''}</small></span></span><span class="wide">${line(g,t)}</span><span class="ft">${E(where(g,t))}, ${shutAt(g)?(s=>s?`${t==g.h.ab?s.h+'\u2011'+s.a:s.a+'\u2011'+s.h} ${s.end?'final':s.p}`:'closed')(standing(g,t)):short(g.t)}<br>${(s=>s?s.word:pc(bookCover(g,t))+' to cover')(shutAt(g)&&standing(g,t))}</span></button>`}).join('')}</div><div class="sub sm mu"><p>Ten units, drawn to size. Splash lines from about 2 PM ET Thursday, cover chances from the sportsbooks, ${booksNow()}.</p><p>Tap one to see its game.</p></div>`;
-const tally=()=>{const L=D.games.filter(g=>g.card&&N.sc[g.id]?.end).map(g=>[Math.sign(standing(g,g.card.s).m),g.card.u]);if(!L.length)return'';const c=n=>L.filter(x=>x[0]==n).length,u=L.reduce((a,x)=>a+(x[0]>0?x[1]:0),0);return `<p class="tally"><b class="wide">${c(1)}-${c(-1)}${c(0)?'-'+c(0):''}</b> on the card so far, ${u} unit${u==1?'':'s'} won</p>`};
+const tally=()=>{const r=Rules.record(D.games.filter(g=>g.card).map(g=>({state:standing(g,g.card.s)?.state,units:g.card.u})));if(!(r.won+r.lost+r.push))return'';return `<p class="tally"><b class="wide">${r.won}-${r.lost}${r.push?'-'+r.push:''}</b> on the card so far, ${r.units} unit${r.units==1?'':'s'} won</p>`};
 // When a figure is from: the sportsbook lines are fixed, and an exchange price only needs a time once it stops being live.
 const bookAt=g=>g.bt&&!shutAt(g)&&fresh(g.bt)?'':stampET(g.bt||D.stamp);
 // The oldest lines among the games still open, for places that speak for all of them.
