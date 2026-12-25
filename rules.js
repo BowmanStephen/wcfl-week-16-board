@@ -45,6 +45,15 @@ const Rules = {
     return { state: margin > 0 ? ahead : margin < 0 ? behind : level, margin };
   },
 
+  // The second grade: was the number better than even at kickoff? `kick` is the side's chance to cover then, or null if nobody saw it.
+  // Judged to a tenth of a percent, as the page shows it, and exactly 50.0% isn't better than even.
+  // A push or a pick with no kickoff price has no outcome, but a push still has `good`.
+  review(state, kick) {
+    const good = kick == null || !['won', 'lost', 'push'].includes(state) ? null : Math.round(kick * 1000) > 500;
+    const outcome = good == null || state == 'push' ? null : good ? (state == 'won' ? 'goodWon' : 'goodLost') : state == 'won' ? 'lucky' : 'wrong';
+    return { good, outcome };
+  },
+
   // Wins, losses, pushes and units earned, from a list of {state, units}. Anything not finished is left out.
   record(picks) {
     const count = state => picks.filter(p => p.state == state).length;

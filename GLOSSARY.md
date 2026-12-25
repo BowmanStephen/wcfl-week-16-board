@@ -36,6 +36,11 @@ Nine units isn't a legal card, and neither is ten in any other mix. The board wo
 **Missed**: A pick you hadn't marked as in when the game kicked off. It isn't a win or a loss and it earns nothing. If it really was in on Splash, you can say so afterwards, and it's graded like any other. It takes the last number before kickoff unless you change it.
 *Not:* loss, no pick.
 
+**Kickoff price**: The last chance to cover the board saw for your side, at your number, in the 15 minutes before kickoff. It's the middle of whichever live prices it had: Polymarket, Kalshi and the sportsbooks. If the board wasn't open then, there isn't one, and it's never filled in later.
+*Not:* closing line.
+
+**Good number**: A number whose kickoff price was better than even. A pick can have a good number and lose. Exactly 50.0% isn't good.
+
 **Win**: Your side covers the number. You earn the pick's units.
 
 **Loss**: Your side doesn't cover. You earn 0. Nothing is taken away.
