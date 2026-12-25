@@ -1,7 +1,7 @@
 // The made-up Sunday, at thirteen moments. Every score here is invented, and none of it is loaded by the board.
 // Scores are away first, the way Polymarket sends them. `end` is a final. `at` is Eastern time.
 // `picks` are the sides you tapped, if any. `expect` is what the board has to say, worked out by hand from the scores and the contest numbers.
-// `opens` is the place the board picks by itself (Card if it isn't given), and `view` is the one to check instead of Card.
+// `opens` is the place the board picks by itself (Watch if it isn't given), and `view` is the one to check instead of Card.
 // `lists` is the headings down the game list, each with how many games it holds.
 const F = 'end';
 
@@ -61,7 +61,7 @@ module.exports = [
     },
   },
   {
-    name: '4-all-final', at: '2026-12-29T00:30:00-05:00', scores: { ...beforeSunday, ...earlyFinals, ...lateFinals },
+    name: '4-all-final', opens: 'card', at: '2026-12-29T00:30:00-05:00', scores: { ...beforeSunday, ...earlyFinals, ...lateFinals },
     expect: {
       record: 'The board 4-3-1', feeds: ['Kalshi live'],
       tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Lost', ATL: 'Push', NYJ: 'Won', TEN: 'Won', KC: 'Lost' },

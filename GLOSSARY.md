@@ -28,6 +28,15 @@ The words this board uses. A word is added here once it's settled. What each one
 **Entry**: A pick you've marked as in on Splash. Only entries count in your record. Until the game kicks off you can take one back out, and it's a pick again.
 *Not:* lean, a pick that isn't in yet.
 
+## Watching
+
+**Watch**: The place that follows prices and news. It changes nothing on your card.
+
+**On the card**: Your picks and the board's leans together. Watch lists these games first.
+
+**Your way**: A price that moved toward your side since you last looked. If you have +3.5 and the market goes from +3 to +2.5, that's your way.
+*Not:* a gap, which compares your number with the market right now.
+
 ## Units
 
 **Unit**: What a pick is worth if it wins. A unit isn't money.

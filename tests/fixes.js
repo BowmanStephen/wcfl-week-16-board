@@ -85,12 +85,12 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       ok('the best price has real money behind it', got.dollars >= 1000 && /at least \$1,000/.test(got.text), got);
     },
     async lastCalls() {
-      const empty = await board(TONIGHT);
+      const empty = await board(TONIGHT); await go(empty, 'card');
       ok('an empty card says when the games run out', /Without the 5, you need 7 games, and after Sun 1 PM there won't be enough left/.test(await text(empty, '.meter')), await text(empty, '.meter'));
       const page = await board('2026-12-27T17:40:00Z');
       await go(page, 'nfl');
       ok('the header counts games closing together', /and 6 more close in|and 5 more close in/.test(await text(page, '#next')), await text(page, '#next'));
-      const reason = await board(TONIGHT);
+      const reason = await board(TONIGHT); await go(reason, 'card');
       ok('a lean says which key number it beats', /Panthers −2\.5 at Steelers.*right side of the 3/.test(await text(reason, `[data-d=n${id('CAR')}]`)), await text(reason, `[data-d=n${id('CAR')}]`));
       ok('on both sides of it', /right side of the 3/.test(await text(reason, `[data-d=n${id('KC')}]`)) && /right side of the 7/.test(await text(reason, `[data-d=n${id('UNC')}]`)));
     },
