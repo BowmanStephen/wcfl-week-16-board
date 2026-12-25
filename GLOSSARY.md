@@ -33,6 +33,9 @@ Nine units isn't a legal card, and neither is ten in any other mix.
 
 ## Results
 
+**Missed**: A pick you hadn't marked as in when the game kicked off. It isn't a win or a loss and it earns nothing. If it really was in on Splash, you can say so afterwards, and it's graded like any other. It takes the last number before kickoff unless you change it.
+*Not:* loss, no pick.
+
 **Win**: Your side covers the number. You earn the pick's units.
 
 **Loss**: Your side doesn't cover. You earn 0. Nothing is taken away.
