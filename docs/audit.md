@@ -16,6 +16,8 @@ It builds on the [design audit](https://claude.ai/artifact/2roEjgyb55BZVQ1jFnoqL
 
 [PR 3](https://github.com/BowmanStephen/wcfl-week-16-board/pull/3) was still open when this was written. Findings 1 to 5, 11 and 15, the hidden lean in 9 and the wrong facts in 10 were rerun on it, and all are still there. It improves parts of 6 and 7, noted below.
 
+**Since fixed:** 2, 3 and 5, in the same pull request as this file, with tests in `tests/card.js`. It also adds one tap to take all the board's open leans. The findings below describe the board as it was.
+
 | # | Problem | Hurts the goal |
 |---|---|---|
 | 1 | The Card tab never shows your card | High |
