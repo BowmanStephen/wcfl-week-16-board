@@ -2,7 +2,9 @@
 
 What the card can say about your week, and the one thing to do about it. The words are in [GLOSSARY.md](../../GLOSSARY.md). The sums are in `rules.js`, tested in `tests/rules.test.js`.
 
-This is the model from the click-through prototype. The live board differs in the places listed at the end.
+`Rules.headline` picks the state and `card.js` shows it. `node tests/states.js` checks each one and saves its picture.
+
+This is the Slip: a line for each pick, with one headline on top. It was chosen over a big card for each pick and a poster of team tiles.
 
 ## Card states
 
@@ -10,18 +12,19 @@ More than one can be true. The headline is the first one that is true in this or
 
 | State | What you see | Your one main action | What moves it on |
 |---|---|---|---|
-| 1. Kickoff in under an hour | Which picks aren't in, and how many minutes are left | Put them in on Splash, then mark them in | You mark them in, or kickoff turns them into Missed |
+| 1. Kickoff in under an hour | Which picks aren't in, and how many minutes are left | Put them in on Splash, then mark them in. If a pick's size would sink the card, change the size first | You mark them in, or kickoff turns them into Missed |
 | 2. Missed | Which picks kicked off without being marked in. Their units are free again | Say if each one was in, or that you forgot it | "It was in" puts it on your record at your number. "I forgot it" settles it |
 | 3. Over ten | How many units over | Make a pick smaller, or drop one | The units come back to ten or under |
 | 4. Wrong mix | Your units, and that no legal card has these sizes | Make the one size change it names | The sizes fit a legal card again |
 | 5. Too few games at these sizes | Units left, open games left, and the bigger sizes that still get there | Size up the pick it names | The sizes fit, a pick goes in, or another game kicks off |
-| 6. Can't reach ten | Your units, and that no legal card is left | Put in what you have, if Splash takes it | Nothing, unless a missed pick turns out to be in |
+| 6. Can't reach ten | Your units, and that no legal card is left | Put in the picks you still have, if Splash takes them. None if they're all in | Nothing, unless a missed pick turns out to be in |
+| 6a. Take one back out | The only legal cards left need a pick that's in to change, and its game hasn't started | Take it back out at the size it names, and change it on Splash too | It goes back in |
 | 7. Empty | Nothing on your card, and the board's leans | Take the leans | You take a side |
 | 8. Under ten | Units used, units left, and the sizes that would finish it | Take the next lean or size one up | You reach ten, or games run out |
-| 9. Exactly ten | A legal card, and how many picks still have to go in | Put them in on Splash, then mark them in | All of them are in, or a kickoff is under an hour away |
-| 10. Ten, all in | A legal card with nothing left to do | None. Wait for the games | You take a pick back out, or the games end |
+| 9. Exactly ten | A legal card, and how many picks still have to go in | Say why, put it in on Splash, then mark it in | All of them are in, or a kickoff is under an hour away |
+| 10. Ten, all in | A legal card, and how many picks have no reason | Add a reason, or nothing if they all have one | You take a pick back out, or the games end |
 
-A pick with no size counts as not on the card yet. It has to be sized before it can go in.
+A pick with no size counts as not on the card yet. It has to be sized before it can go in, and if the card has no room for it, the headline skips it.
 
 ## One pick's stages
 
@@ -39,9 +42,9 @@ A pick with no size counts as not on the card yet. It has to be sized before it 
 
 - **Take a side.** Before kickoff only. Changing sides keeps the size and drops the reason and the number.
 - **Drop it.** Before kickoff only, and only when it isn't in. Undo, or taking the same side again, brings back its size and reason.
-- **Size it.** 1, 2 or 3 units, or your 5 once a season. A size that no legal card has room for can't be chosen, so shrink or drop another pick first.
-- **Say why.** One line. It can be blank.
-- **Mark it in.** Freezes Splash's number at that moment.
+- **Size it.** 1, 2 or 3 units, or your 5 once a season. A size that no legal card has room for is grayed out. Tapping it says what else would have to change, and offers to do both.
+- **Say why.** One line. Card asks for it, and "All in" counts the ones missing, but a blank one never blocks a pick.
+- **Mark it in.** Freezes the board's Splash number at that moment. That number doesn't update, so Card says when it was taken, and half-point buttons sit beside Undo in case Splash shows something else.
 - **Splash moves.** A pick follows. A pick that's in doesn't.
 - **Take it back out.** Before kickoff only. The number follows Splash again.
 - **Kickoff.** Every choice closes. A pick not marked in is Missed.
@@ -50,14 +53,17 @@ A pick with no size counts as not on the card yet. It has to be sized before it 
 - **Canceled.** The pick is void and earns 0. The units stay used.
 - **Postponed.** The pick waits while the game stays in the same contest week. If it moves outside the week, it's void.
 
-## What the live board can't show
+## What the board can't show
 
-1. **Too few games at these sizes.** It says "This card can't reach ten", even when making a pick bigger would still get there. With six 1s, one of them not in, and one game left, making it a 3 and adding a 2 is legal.
-2. **Forgotten.** A missed pick can only be told "It was in". If you did forget it, the Missed note stays for the rest of the week.
-3. **One headline.** The unit count, the last-hour warning and the missed notes stack up. Nothing says which one comes first.
-4. **Void and postponed.** Nothing on the page can mark a game as canceled or moved, so its pick stays live with no score.
-5. **Over ten.** Left out on purpose, because the card is blocked at ten. Only a damaged or older save could show it.
+1. **Void and postponed.** Nothing on the page can mark a game as canceled or moved, so its pick stays live with no score.
+2. **Over ten.** The card is blocked at ten on one device. Two devices that each add a last pick can still go over, and so can a damaged or older save.
+3. **Why a lean is the size it is.** The board gives a size and never explains it.
+4. **"Mark all in" after a reload.** Copying picks offers it, and a refresh forgets it. A phone can refresh the page while you're on Splash.
+
+In the code, a forgotten pick is a missed one with `forgot` set.
 
 ## Not settled
 
 - Whether Splash takes a card short of ten units. The main action in "Can't reach ten" depends on it.
+- Whether every pick must have a reason before it can go in. Built as asked for, never required.
+- Whether Card should say "entry" for a pick that's in on Splash, as Review does. Card says "in".

@@ -1,7 +1,7 @@
 // What the audit and the break-it review left over: disagreeing with the board, blocked copies, the last calls near kickoff.
 // Run: node tests/fixes.js
 const { chromium } = require('playwright');
-const { HOST, serve, go } = require('./serve.js');
+const { HOST, serve, go, settle } = require('./serve.js');
 const week = require('../weeks/16.json');
 
 const TONIGHT = '2026-12-25T05:00:00Z';
@@ -31,7 +31,6 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   }
   const text = async (page, q) => (await page.locator(q).allInnerTexts()).join(' | ').replace(/\s+/g, ' ');
   const pick = (page, ab) => page.evaluate(i => myPick(byId(i)), id(ab));
-  const settle = page => page.waitForTimeout(450);
 
   const tests = {
     async disagreeing() {
@@ -100,23 +99,24 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       const page = await board('2026-12-28T00:00:00Z', { UNC: [1, -6.5], MINN: [1, 3.5], CAR: [1, -2.5], ATL: [1, 3], NYJ: [1, -2.5], DAL: [1] });
       await page.evaluate(() => { for (const g of D.games) if (!shutAt(g) && !myPick(g) && g.h.ab != 'DET') g.t = '2026-12-27T18:00Z'; draw() });
       await go(page, 'card');
-      ok('six 1s and one game can still make ten', /Bigger sizes still get there: make Cowboys a 3 and add a 2\./.test(await text(page, '.ms')), await text(page, '.ms'));
+      ok('six 1s and one game can still make ten', /^Make Cowboys a 3 and add a 2/.test(await text(page, '.hl')), await text(page, '.hl'));
+      await settle(page);
       await page.click(`[data-d=s${id('DAL')}] [data-u="3"]`);
       ok('and the size it names can be picked', /2 units left\. Finish with a 2\./.test(await text(page, '.ms')), await text(page, '.ms'));
       await page.click(`[data-d=s${id('DAL')}] [data-u="1"]`); await settle(page);
       await page.click(`[data-d=s${id('DAL')}] [data-x=in]`);
-      ok("once it's in, ten is out of reach", /can't reach ten/.test(await text(page, '.ms')), await text(page, '.ms'));
+      ok("once it's in, it has to come back out to get there", /^Take Cowboys back out, make it a 3 and add a 2/.test(await text(page, '.hl')), await text(page, '.hl'));
     },
     async forgotIt() {
       const page = await board('2026-12-27T18:30:00Z', { ATL: [1], NYJ: [1], KC: [2] });
       await go(page, 'card');
       await page.click(`[data-x=forgot][data-i="${id('ATL')}"]`);
-      ok('a miss you own up to leaves the card', !/Missed: Falcons/.test(await text(page, '.al')) && /Missed: Jets/.test(await text(page, '.al')), await text(page, '.al'));
+      ok('a miss you own up to leaves the card', /^Missed: Jets/.test(await text(page, '.hl')), await text(page, '.hl'));
       await settle(page); await page.click('[data-x=unforget]');
-      ok('and can be undone', /Missed: Falcons/.test(await text(page, '.al')));
+      ok('and can be undone', /^Missed: Falcons/.test(await text(page, '.hl')));
       await settle(page); await page.click(`[data-x=forgot][data-i="${id('ATL')}"]`);
       await page.reload(); await page.waitForFunction(() => WEEK && !polling); await go(page, 'card');
-      ok('it stays settled after a refresh', !/Falcons/.test(await text(page, '.al')) && (await pick(page, 'ATL')).forgot, await text(page, '.al'));
+      ok('it stays settled after a refresh', /^Missed: Jets/.test(await text(page, '.hl')) && (await pick(page, 'ATL')).forgot, await text(page, '.hl'));
       ok('its units stay free', await page.evaluate(() => cardNow().used) == 2);
       await go(page, 'review');
       ok('Review says so', /Forgot it/.test(await text(page, '#list')), await text(page, '#list'));
@@ -124,12 +124,12 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     async oneHeadline() {
       const page = await board('2026-12-27T20:30:00Z', { ATL: [1], TEN: [1] });
       await go(page, 'card');
-      const order = () => page.evaluate(() => [...document.querySelectorAll('#list > :is(.al,.meter)')].map(e => [e.dataset.d.replace(/\d+/, ''), e.classList.contains('q')]));
-      ok('kickoff leads, then missed, then units', JSON.stringify(await order()) == '[["hot",false],["m",true],["meter",true]]', await order());
+      const says = () => page.evaluate(() => [...document.querySelectorAll('.hl')].map(e => e.dataset.d).join());
+      ok('kickoff leads, and nothing else says it needs you', await says() == 'hl-hour', await says());
       await page.click('[data-x=in]');
-      ok('missed leads once nothing is about to kick off', JSON.stringify((await order()).slice(0, 2)) == '[["m",false],["meter",true]]', await order());
+      ok('missed leads once nothing is about to kick off', await says() == 'hl-missed', await says());
       await settle(page); await page.click('[data-x=forgot]');
-      ok('then the units', JSON.stringify((await order())[0]) == '["meter",false]', await order());
+      ok('then the units', !/hour|missed/.test(await says()), await says());
     },
     async undoAtKickoff() {
       const drop = await board('2026-12-27T17:59:30Z', { CAR: [2] });
@@ -137,7 +137,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       await drop.click(`[data-d=s${id('CAR')}] .dx`); await drop.clock.runFor(60000);
       ok('Undo is still there after kickoff', await drop.locator('[data-x=back]').count() == 1);
       await drop.click('[data-x=back]');
-      ok('and brings the pick back as missed, with its size', (await pick(drop, 'CAR'))?.units == 2 && /Missed: Panthers/.test(await text(drop, '.al')), await text(drop, '.al'));
+      ok('and brings the pick back as missed, with its size', (await pick(drop, 'CAR'))?.units == 2 && /Missed: Panthers/.test(await text(drop, '.hl')), await text(drop, '.hl'));
 
       const marked = await board('2026-12-27T17:59:30Z', { CAR: [2] });
       await go(marked, 'card');

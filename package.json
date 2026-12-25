@@ -3,7 +3,7 @@
   "description": "Tests only. The board itself has no build step: npm start, then open http://localhost:8016.",
   "scripts": {
     "start": "python3 -m http.server 8016",
-    "test": "node --test tests/*.test.js && node tests/week.js && node tests/card.js && node tests/review.js && node tests/links.js && node tests/sync.js && node tests/small.js && node tests/fixes.js",
+    "test": "node --test tests/*.test.js && node tests/week.js && node tests/card.js && node tests/review.js && node tests/links.js && node tests/sync.js && node tests/small.js && node tests/fixes.js && node tests/states.js && node tests/record.js && node tests/press.js",
     "practice": "node tests/practice/run.js"
   },
   "devDependencies": {
