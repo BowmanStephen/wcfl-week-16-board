@@ -1,6 +1,6 @@
 // Run: node tests/card.js (needs Playwright with Chromium). Feeds may be blocked; nothing here depends on them.
 const {chromium}=require('playwright');
-const {HOST:u,serve,go}=require('./serve.js'),TN='2026-12-25T05:00:00Z';
+const {HOST:u,serve,go,settle:wait}=require('./serve.js'),TN='2026-12-25T05:00:00Z';
 let bad=0;const ok=(n,c,x)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,c?'':JSON.stringify(x))};
 (async()=>{const b=await chromium.launch();const phone={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
 const ctx=async(o={},init)=>{const c=await b.newContext({viewport:{width:1280,height:800},reducedMotion:'reduce',...o});await serve(c);if(init)await c.addInitScript(init);return c};
@@ -31,7 +31,7 @@ for(const [n,o] of [['desk',{}],['phone',phone]]){const p=await pg(await ctx({..
 const pk=(p,ab)=>p.evaluate(ab=>myPick(D.games.find(g=>g.a.ab==ab||g.h.ab==ab)),ab),gid=(p,ab)=>p.evaluate(ab=>D.games.find(g=>g.a.ab==ab||g.h.ab==ab).id,ab),txt=async(p,q)=>(await p.innerText(q)).replace(/\s+/g,' ');
 // Every state is set up from a save: {team: [units, number, minutes before kickoff it went in]}
 const put=async(L,t,o={},extra={})=>{const c=await ctx(o),s=await pg(c,t);await s.evaluate(([L,extra])=>{const d={...extra};for(const [ab,[units,number=null]] of Object.entries(L)){const g=D.games.find(g=>g.a.ab==ab||g.h.ab==ab);d['pick:'+g.id]=ab;d['more:'+g.id]={side:ab,units,reason:'',number,at:number==null?null:new Date(g.t)-9e5}}localStorage.setItem('wcfl-week-16',JSON.stringify(d))},[L,extra]);await s.reload();await ready(s);await go(s,'card');return s};
-const wait=p=>p.waitForTimeout(450),at=(id,q='')=>`[data-d=s${id}] ${q}`;
+const at=(id,q='')=>`[data-d=s${id}] ${q}`;
 {const p=await put({UNC:[1],MINN:[1],CAR:[2],ATL:[1],NYJ:[1],TEN:[1],KC:[2]},TN),k=await gid(p,'KC'),c=await gid(p,'CAR');
  ok('nine reads one left',/9 of 10 1 unit left\. Finish with a 1\./.test(await txt(p,'.meter')),await txt(p,'.meter'));
  ok('room for a mortal lock but not the 5',await p.locator(at(k,'[data-u="3"]')).isEnabled()&&await p.locator(at(k,'[data-u="5"]')).isDisabled());

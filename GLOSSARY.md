@@ -4,14 +4,29 @@ The words this board uses. A word is added here once it's settled. What each one
 
 ## Choosing
 
+**Slate**: Every game the contest offers that week. You pick from it, and one pick a game is the limit.
+*Not:* card.
+
 **Lean**: A side the board likes. It belongs to the board until you take it. If you go the other way, the lean stays where it was, so you can see that you disagree.
 *Not:* pick, card pick, best price.
+
+**Take**: To make a side your pick. You can take the board's lean or the other side. Taking a side doesn't put it in on Splash.
+*Not:* enter, put in.
 
 **Pick**: A side you took, either by tapping the team or by taking the board's leans. If you never took one, you had no picks that week, whatever the board liked.
 *Not:* anything the board or a writer chose.
 
 **Number**: The spread on Splash. A pick follows it until you put that pick in on Splash. From then on your number is frozen, and you're graded on it wherever the line goes. If you change the pick before kickoff, it takes the new number.
 *Not:* line, contest line, your line.
+
+**Market**: The most common line across the six sportsbooks the board follows. The market moves until kickoff.
+*Not:* number, Polymarket, Kalshi.
+
+**Gap**: How many points better or worse your number is than the market. If you have +3.5 and the market is +2.5, the gap is a point your way.
+*Not:* the difference between Polymarket and Kalshi.
+
+**Entry**: A pick you've marked as in on Splash. Only entries count in your record. Until the game kicks off you can take one back out, and it's a pick again.
+*Not:* lean, a pick that isn't in yet.
 
 ## Units
 
@@ -32,6 +47,9 @@ The words this board uses. A word is added here once it's settled. What each one
 Nine units isn't a legal card, and neither is ten in any other mix. The board won't let you add a size that no legal card has room for, so a card never goes over ten.
 
 ## Results
+
+**Grade**: To settle an entry once its game is final. It's a win, a loss or a push against your number. If there's a kickoff price, the entry gets a second grade for whether it was a good number.
+*Not:* covering or trailing while the game is on.
 
 **Missed**: A pick you hadn't marked as in when the game kicked off. It isn't a win or a loss and it earns nothing. If it really was in on Splash, you can say so afterwards, and it's graded like any other. It takes the last number before kickoff unless you change it.
 *Not:* loss, no pick.

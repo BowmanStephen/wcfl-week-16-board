@@ -144,6 +144,70 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       await undo.clock.runFor(10 * 60e3);
       ok('and no longer', !await undo.locator('[data-x=unmark]').count());
     },
+    async splashNumber() {
+      for (const options of [{}, phone]) {
+        const page = await card(NIGHT, ten, options);
+        ok('the number says when it was taken from Splash', /Splash number from about 2 PM ET Thursday/.test(await head(page)), await head(page));
+        await page.click('.hl [data-x=in]'); await page.clock.runFor(500);
+        const note = page.locator('[data-d=undo]');
+        ok('marking it in asks if Splash shows the same', /North Carolina \u22126\.5 is in.*Different on Splash\?/.test((await note.innerText()).replace(/\s+/g, ' ')), await note.innerText());
+        await note.locator('[data-x=num][data-u="-0.5"]').click();
+        ok('and changes it right there', (await picks(page)).UNC.number == -7 && /\u22127 is in/.test(await note.innerText()), (await picks(page)).UNC);
+      }
+      const late = await card(SUNDAY, { CAR: [2] });
+      ok('the last hour shows the age too', /Splash number from/.test(await head(late)), await head(late));
+    },
+    async nobodyElsesButton() {
+      const mine = page => page.evaluate(() => { const a = document.activeElement; return a.matches('button') && !a.closest('.hl') ? a.dataset.x + ':' + a.dataset.i : 'safe' });
+      const swap = await card(NIGHT, { ...nine, CAR: [3] });
+      await swap.focus(`[data-d=s${id('KC')}] [data-u="3"]`); await swap.keyboard.press('Enter'); await swap.focus(`[data-d=s${id('KC')}] [data-x=swap]`); await swap.keyboard.press('Enter'); await swap.clock.runFor(1000);
+      ok('after Do both, the keyboard is still on that pick', (await focus(swap)).startsWith('s' + id('KC')), await focus(swap));
+      const was = JSON.stringify(await picks(swap)); await swap.keyboard.press('Enter');
+      ok('and a second Enter changes nothing', JSON.stringify(await picks(swap)) == was);
+      const mark = await card(NIGHT, ten);
+      await mark.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }));
+      await mark.click('[data-x=copy]'); await mark.waitForTimeout(100); await mark.focus('[data-x=mark]'); await mark.keyboard.press('Enter'); await mark.clock.runFor(1000);
+      ok('after Mark all in, the keyboard is on the headline', (await focus(mark)).startsWith('headline'), await focus(mark));
+      await mark.keyboard.press('Enter');
+      ok('and a second Enter takes nothing out', Object.values(await picks(mark)).every(p => p.number != null));
+      // Every button on a line, pressed by keyboard: the focus it leaves behind is never a button that changes another pick.
+      for (const [name, q] of [['taking a lean', `[data-d=n${id('CAR')}] .inb`], ['marking in', `[data-d=s${id('UNC')}] [data-x=in]`], ['dropping', `[data-d=s${id('UNC')}] .dx`]]) {
+        const page = await card(NIGHT, { UNC: [1], MINN: [1] });
+        await page.focus(q); await page.keyboard.press('Enter'); await page.clock.runFor(1000);
+        ok(`after ${name}, focus isn't on another pick's button`, await mine(page) == 'safe', await focus(page));
+      }
+    },
+    async undoAll() {
+      const page = await card(NIGHT, { ...nine, CAR: [2], KC: [2], GB: [1] }), was = JSON.stringify(await picks(page));
+      await page.click(`[data-d=s${id('KC')}] [data-u="3"]`, { force: true }); await page.click('[data-x=swap]'); await page.clock.runFor(500);
+      if (Object.keys(await picks(page)).length == 8) ok('that swap dropped a pick', false, await picks(page));
+      await page.click('[data-x=back]');
+      ok('Undo puts the whole card back', JSON.stringify(await picks(page)) == was, await picks(page));
+      const eleven = await card(NIGHT, allIn({ ...nine, KC: [2], GB: [1], DET: [1] })), had = JSON.stringify(await picks(eleven));
+      ok("a pick that has to go says so", /^Drop .*Drop it on Splash too/.test(await head(eleven)), await head(eleven));
+      await eleven.click('.hl .go'); await eleven.clock.runFor(500); await eleven.click('[data-x=back]');
+      ok('and Undo brings back its number', JSON.stringify(await picks(eleven)) == had, await picks(eleven));
+    },
+    async lastHourSizes() {
+      const page = await card(SUNDAY, { ...allIn({ UNC: [1], MINN: [1] }), ATL: [1], NYJ: [1], TEN: [1], KC: [3], CAR: [null] }, phone);
+      await page.click('.hl [data-u="3"]', { force: true });
+      ok('a grayed size answers where you tapped it', /A 3 on Panthers fits if you make Chiefs a 2/.test(await head(page)), await head(page));
+    },
+    async badSave() {
+      const page = await card(NIGHT, ten);
+      await page.evaluate(i => { const k = 'wcfl-week-16', d = JSON.parse(localStorage.getItem(k)); d['pick:' + i] = '<img src=x onerror="window.hit=1">'; localStorage.setItem(k, JSON.stringify(d)) }, id('CAR'));
+      await page.reload(); await page.waitForFunction(() => WEEK && !polling);
+      for (const v of ['all', 'nfl', 'best', 'pm', 'live', 'review', 'card']) await go(page, v);
+      await page.waitForTimeout(100);
+      ok('a save with a made-up team never reaches the page', !await page.evaluate(() => window.hit) && !await page.evaluate(() => picked().some(g => g.a.ab == 'CAR')));
+    },
+    async twoTabs() {
+      const page = await card(NIGHT, ten), other = await page.context().newPage(), field = `[data-d=s${id('CAR')}] input`;
+      await page.fill(field, 'first'); await page.click('h1');
+      await other.clock.install({ time: new Date(NIGHT) }); await other.goto(HOST + '/'); await other.waitForFunction(() => WEEK && !polling); await go(other, 'card');
+      await other.fill(field, 'second'); await page.waitForTimeout(200); await page.evaluate(() => draw());
+      ok("another tab's reason shows here", await page.inputValue(field) == 'second', await page.inputValue(field));
+    },
     async headlines() {
       const spare = await card(NIGHT, { ...ten, GB: [null] });
       ok('a pick with no room never leads', /Next to put in.*North Carolina/.test(await head(spare)) && await spare.locator('.hl .go').count() == 1, await head(spare));

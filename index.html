@@ -185,6 +185,8 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 .pt{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--c);color:var(--k);box-shadow:inset 0 0 0 1px var(--hair)}.pt p{min-width:0}.pt b{display:block;font-size:20px;line-height:1.2}.pt small{display:block;font-size:14px;line-height:1.35}.pt>.wide{font-size:40px;white-space:nowrap}.pt .u{grid-column:3;justify-self:end;font-size:14px;font-weight:650}.pt .disc{grid-row:span 2}.pt.none{background:var(--sunk);color:var(--tx)}
 .li.ms1{grid-template-columns:minmax(0,1fr) auto}
 html{scroll-padding:76px 0 24px}.hl:focus{outline:none}.hl:focus-visible{outline:2px solid var(--pm);outline-offset:2px}
+.li:focus{outline:none}.li:focus-visible{outline:2px solid var(--pm);outline-offset:-2px;border-radius:10px}.al .nu{margin-left:auto}.al .nu button{margin:0;padding:0;border-radius:10px;background:var(--sunk);color:var(--tx)}.al .nu+button{margin-left:0}.al .nu span{margin:0 6px 0 0}
+@media(max-width:640px){.al .nu{order:1;width:100%;margin:0}}
 /* One solid button on the Card at a time: the headline's. The rest wait their turn. */
 .hl:has(.go) .take button{background:none;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}.sl .inb:not(.on,.gh,:disabled){background:var(--sunk);color:var(--tx)}
 @media(max-width:799px){.hl .take button{width:100%;min-height:52px;font-size:17px}}
@@ -192,7 +194,7 @@ html{scroll-padding:76px 0 24px}.hl:focus{outline:none}.hl:focus-visible{outline
 /* The slip: one line per pick */
 .meter{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:center;margin-bottom:18px}.meter .wide{font-size:56px;grid-row:span 2}.meter .wide small{font-size:18px;font-stretch:100%;letter-spacing:0;font-weight:600}
 .ten{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;align-self:end}.ten i{height:18px;border-radius:5px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(128 128 128/.45);opacity:.5}.ten .in{opacity:1}.ten .no{background:none;opacity:1;box-shadow:inset 0 0 0 1.5px var(--ln)}.ms{font-size:15px;font-weight:600;align-self:start}
-.al{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 8px;padding:10px 16px;min-height:52px;border-radius:var(--r);background:var(--card)}.al button{min-height:44px;margin-left:auto;padding:0 18px;border-radius:99px;border:0;background:var(--tx);color:var(--bg);font-weight:700}
+.al{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 8px;padding:10px 16px;min-height:52px;border-radius:var(--r);background:var(--card)}.al button{min-height:44px;margin-left:auto;padding:0 18px;border-radius:99px;border:0;background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor;font-weight:700}
 #next.hot{color:light-dark(#b3260b,#ffb39c)}#next.hot .mu{color:inherit;font-weight:650}
 .sl{background:var(--card);border-radius:var(--r);padding:4px 16px}
 .li{display:grid;grid-template-columns:minmax(230px,1.1fr) 196px 124px minmax(0,1fr) 44px;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}.li:last-child{border:0}.li.sh{grid-template-columns:minmax(230px,1.1fr) 196px 124px minmax(0,1fr)}
@@ -312,7 +314,7 @@ setLines(g,BOOKS.map(b=>{const q=e.markets?.[b]?.event?.spread||[],h=q.find(x=>x
 let polling=0;
 async function poll(){if(document.hidden||polling)return;polling=1;if(Date.now()-drawn>3e4)draw();await Promise.allSettled([pollPm(),pollScores(),pollKx(),pollBooks()]);polling=0;for(const g of D.games)if(!shutAt(g))W[g.id]={...N};if(closing().length)pi.state.change(keepKick);keepFinals(D.games,P,g=>N.sc[g.id],pi.state);draw()}
 
-const T=[['card','Card',g=>myPick(g)&&stageOf(g)!='missed'],['all','All',()=>1],['nfl','NFL',g=>g.lg=='NFL'],['cfb','College',g=>g.lg=='CFB'],['best','Edges',g=>edgeOf(g).x>0],['pm','Live markets',g=>M.g[g.id]],['live','Live',g=>spot(g).p!=1||P['pick:'+g.id]],['review','Review',()=>0],['how','What works',()=>0]];
+const T=[['card','Card',g=>myPick(g)&&stageOf(g)!='missed'],['all','All',()=>1],['nfl','NFL',g=>g.lg=='NFL'],['cfb','College',g=>g.lg=='CFB'],['best','Edges',g=>edgeOf(g).x>0],['pm','Live markets',g=>M.g[g.id]],['live','Live',g=>spot(g).p!=1||myPick(g)],['review','Review',()=>0],['how','What works',()=>0]];
 // The four places, and what each one holds. The first view in a place is the one it opens on.
 const PLACES=[['find','Find',['best','all','nfl','cfb','pm','how']],['card','Card',['card']],['live','Live',['live']],['review','Review',['review']]];
 const SLUG={best:'edges',all:'all',nfl:'nfl',cfb:'college',pm:'markets',how:'what-works'};
@@ -325,7 +327,7 @@ const by=(g,m)=>m==0?'even':(m>0?g.h.ab:g.a.ab)+' by '+Math.abs(m);function pub(
 // Polymarket snapshot, used until live prices arrive and for games that have started. M.g[id]: k = priced at kickoff, v = dollars on the winner, h = [hours from base, away win x1000], c = [home spread, home cover x1000, dollars].
 const pc=n=>(n*100).toFixed(1)+'%',usd=n=>'$'+n.toLocaleString('en-US');
 const stampET=t=>new Date(t).toLocaleString('en-US',{...tz,weekday:'short',hour:'numeric',minute:'2-digit'});
-const focusTeam=g=>P['pick:'+g.id]||g.card?.s||g.side;
+const focusTeam=g=>myPick(g)?.side||g.card?.s||g.side;
 const winOf=(g,t,p)=>(t==g.a.ab?p:1000-p)/1000;
 const rung=(g,x)=>{const r=M.g[g.id].c.find(r=>r[0]==x),y=X[g.id].c.find(r=>r[0]==x),v=y&&pre(g).pm[y[1]];return r&&y&&v!=null?[x,Math.round((y[2]?v:1-v)*1000),r[2]]:r};
 // Whole numbers can push, so use the half points either side and leave the push out.
@@ -370,7 +372,7 @@ const edge=(g,t,m)=>(t==g.h.ab?1:-1)*(m+g.cs),fpiEdge=(g,t)=>g.fpi[2]==t?g.fpi[3
 function pmKey(g,t){for(const k of[3,7])for(const s of[1,-1]){const a=rung(g,s*k-.5),b=rung(g,s*k+.5);if(a&&b){const d=(b[1]-a[1])/10;return `<p>A final margin of exactly ${k} matters here. Going from ${sg(t==g.h.ab?a[0]:-a[0])} to ${sg(t==g.h.ab?b[0]:-b[0])} moves ${t}'s chance to cover by ${d.toFixed(1)} points.</p>`}}return''}
 const live=g=>fresh(N.pmAt)&&!shutAt(g),preKx=(g,t)=>flip(g,t,kxHome(g,pre(g).kx));
 const leanOf=g=>g.card?.s||g.side,against=g=>{const p=myPick(g);return!!p&&p.side!=leanOf(g)};
-const whose=g=>P['pick:'+g.id]?'your pick':"the board's lean";
+const whose=g=>myPick(g)?'your pick':"the board's lean";
 function pmPanel(g){const m=M.g[g.id],t=focusTeam(g),nm=team(g,t).nm,v=series(g).map(x=>winOf(g,t,x[1])),mv=pmMove(g,t)*100,d=pmDollars(g),key=pmKey(g,t);
 return `<div class="pm" style="${tone(t)}"><p class="mu">Shown for ${E(nm)} ${line(g,t)}, ${whose(g)}. ${live(g)?'Prices are live.':`Prices are from ${pre(g).pmAt?at(pre(g).pmAt):m.k?'kickoff':stampET(M.stamp)+' ET'}.`}</p>
 <div><h3>Chance to win, past week</h3><p class="mu" data-rd="${g.id}">${E(nm)} ${Math.abs(mv)<.05?'is unchanged at':(mv>0?'rose':'fell')+' from '+pc(v[0])+' to'} ${pc(v.at(-1))}. High ${pc(Math.max(...v))}, low ${pc(Math.min(...v))}.</p>${pmChart(g,t)}</div>
@@ -441,7 +443,7 @@ function spot(g){if(touching&&spots.has(g.id))return spots.get(g.id);
 const p=phase(g),mine=p==0?entry(g):null,s=mine&&standing(g,mine.side,mine.number),t=+new Date(g.t);
 const x={p,mine:!!mine,at:[p,mine?0:1,mine?s?.m==null?99:Math.abs(s.m):0,s?timeLeft(s):0,p==2?-t:t]};spots.set(g.id,x);return x}
 const bySpot=(a,b)=>{const x=spot(a).at,y=spot(b).at,i=x.findIndex((v,i)=>v!=y[i]);return i<0?0:x[i]-y[i]};
-function card(g){const w=wx(g),shut=shutAt(g),pk=P['pick:'+g.id],m=M.g[g.id],now=shut&&fresh(N.pmAt)?nowWin(g,g.a.ab):null,mine=entry(g),st=shut&&standing(g,focusTeam(g),mine?.number),pw=now??winNow(g,g.a.ab);
+function card(g){const w=wx(g),shut=shutAt(g),pk=myPick(g)?.side,m=M.g[g.id],now=shut&&fresh(N.pmAt)?nowWin(g,g.a.ab):null,mine=entry(g),st=shut&&standing(g,focusTeam(g),mine?.number),pw=now??winNow(g,g.a.ab);
 const num=t=>mine?.side==t?sg(mine.number):line(g,t); // yours is the number you took
 const side=(t,o)=>`<button class="side${pk&&stageOf(g)=='missed'?' miss':''}" style="${tone(t.ab,o)}" data-g="${g.id}" data-s="${t.ab}" aria-pressed="${pk==t.ab}" ${shut?'disabled':''} aria-label="${E(t.nm)} ${num(t.ab)} ${E(where(g,t.ab))}${leanOf(g)==t.ab?", the board's lean":''}">${disc(t)}<span class="nm"><span class="fu">${E(t.nm)}</span><span class="ab" aria-hidden="true">${t.ab}</span><small>${t.su}, ATS ${t.all.replace(/-0$/,'')}</small></span><span class="wide">${num(t.ab)}</span></button>`;
 const split=`<div class="split"><p><b class="v">${g.a.ab} ${pc(pw)}</b><span class="mu">${shut&&now==null?'To win, before kickoff':'To win'+(!shut&&pmAge(g)?', '+pmAge(g):'')}</span><b class="v">${pc(1-pw)} ${g.h.ab}</b></p><div class="bar" aria-hidden="true"><i style="${tone(g.a.ab,g.h.ab)};flex:${pw}"></i><i style="${tone(g.h.ab)};flex:${1-pw}"></i></div></div>`;
@@ -565,7 +567,10 @@ const key=n=>n.id||n.dataset?.d;
 function fill(a,B){const keep=new Set(B.map(key).filter(Boolean)),old=new Map();for(const e of [...a.children]){const k=key(e);if(k)keep.has(k)?old.set(k,e):e.remove()};
 let c=a.firstChild;for(const n of B){const k=old.get(key(n));if(k){while(c&&c!=k&&!key(c)){const x=c.nextSibling;c.remove();c=x}if(c==k)c=c.nextSibling;else a.insertBefore(k,c);morph(k,n)}
 else if(!c||key(c))a.insertBefore(n,c);else{const x=c.nextSibling;morph(c,n);c=x}}while(c){const x=c.nextSibling;c.remove();c=x}}
-const put=(q,h)=>{const t=document.createElement('template');t.innerHTML=h;const a=document.activeElement,game=a.closest('article'),li=a.closest('.li')?.dataset.d,head=a.closest('.hl');fill($(q),[...t.content.childNodes]);if(game?.isConnected&&(!a.isConnected||a.disabled))game.focus({preventScroll:true});else if(a!=document.activeElement&&a.isConnected)a.focus({preventScroll:true});
+const put=(q,h)=>{const t=document.createElement('template');t.innerHTML=h;const a=document.activeElement,game=a.closest('article'),li=a.closest('.li')?.dataset.d,head=a.closest('.hl');fill($(q),[...t.content.childNodes]);
+// A field you've typed in keeps its own text, so catch it up with what was saved from another tab or device.
+for(const i of $(q).querySelectorAll('[data-r]'))if(i!=document.activeElement&&i.value!=i.defaultValue)i.value=i.defaultValue;
+if(game?.isConnected&&(!a.isConnected||a.disabled))game.focus({preventScroll:true});else if(a!=document.activeElement&&a.isConnected)a.focus({preventScroll:true});
 // A pick missed while you were on its line moves up to its Missed note, and the keyboard goes with it. The note takes no typing, so nothing gets pressed by accident.
 // A reason being typed in the headline carries on in the slip, where the same pick has the same field.
 else if(head&&!a.isConnected){const r=a.dataset.r&&$('#r'+a.id.slice(1));if(r){const at=a.selectionStart;r.focus();r.setSelectionRange(at,at)}else $('.hl')?.focus({preventScroll:true})}
@@ -587,6 +592,7 @@ function edgeNote(L){const o=L.filter(old).length;return L.length?`<p class="mu"
 // A saved pick is two keys: pick:<game> is the team, as it always was, and more:<game> is everything else about it:
 // {side, units, reason, number, at, and forgot if you said a missed pick never went in}. number is the side's spread when it went in on Splash, and is null until then.
 // Won, lost and missed are worked out from these and the score, never saved.
+// Read a save only through here. It checks that the team is in the game, so nothing else in a save can reach the page.
 const readPick=(d,g)=>Rules.readPick(d['pick:'+g.id],d['more:'+g.id],[g.a.ab,g.h.ab]);
 const myPick=g=>readPick(P,g);
 // Going to the other side keeps the size. The reason and the number belonged to the old side, so they go.
@@ -596,7 +602,7 @@ const dropped=new Map; // what a removed pick held, in case the same team is tap
 function dropPick(d,g){const p=readPick(d,g);if(p)dropped.set(g.id+p.side,p);delete d['pick:'+g.id];delete d['more:'+g.id]}
 // The kickoff price: kick:<game> holds the last chance to cover this board saw before kickoff, for the home side at your number, and when.
 // It is only taken in the last 15 minutes and from live prices, so a board that wasn't open near kickoff has none. It never changes afterwards.
-const NEAR=9e5,closing=()=>D.games.filter(g=>P['pick:'+g.id]&&!shutAt(g)&&new Date(g.t)-Date.now()<=NEAR);
+const NEAR=9e5,closing=()=>D.games.filter(g=>myPick(g)&&!shutAt(g)&&new Date(g.t)-Date.now()<=NEAR);
 const homeNumber=(g,p)=>p.number==null?g.cs:Rules.numberFor(sideOf(g,p.side),p.number);
 function keepKick(d){for(const g of closing()){const p=readPick(d,g);if(!p)continue;const n=homeNumber(g,p);
 const seen=[fresh(N.pmAt)&&[homeCover(g,X[g.id].c,N.pm,n),N.pmAt],fresh(N.kxAt)&&[kxHome(g,N.kx,n),N.kxAt],n==g.cs&&g.bt&&fresh(g.bt)&&[bookCover(g,g.h.ab),g.bt]].filter(x=>x&&x[0]!=null);
@@ -607,7 +613,7 @@ const kickLine=g=>{const p=myPick(g),k=p&&kickOf(g,p);return p?`<p class="mu sm"
 function keepFinals(games,d,score,state){const L=games.filter(g=>(d['pick:'+g.id]||g.card)&&score(g)?.end).map(g=>['final:'+g.id,[score(g).a,score(g).h]]).filter(([k,v])=>String(d[k])!=String(v));
 if(L.length)state.change(d=>{for(const[k,v]of L)d[k]=v})}
 const finalOf=(d,g)=>{const f=d['final:'+g.id];return Array.isArray(f)&&f.length==2&&f.every(Number.isFinite)?{a:f[0],h:f[1],end:true}:null};
-const picked=()=>D.games.filter(g=>P['pick:'+g.id]);
+const picked=()=>D.games.filter(myPick);
 let sizedLast=null; // the slip line whose size you just tapped
 let barHad=null; // the picks the bar showed last
 let drawn=0; // so a laptop waking up redraws old scores before it waits on the feeds

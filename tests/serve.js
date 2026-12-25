@@ -14,9 +14,13 @@ async function go(page, view, press = 'click') {
   if (await page.locator(`#sub [data-f=${view}]`).count()) await page.locator(`#sub [data-f=${view}]`)[press]();
 }
 
+// The board ignores presses for a moment after things move. Wait for that instead of guessing how long.
+const settle = page => page.waitForFunction(() => !bounced());
+
 module.exports = {
   HOST,
   go,
+  settle,
   serve: (context, files = {}) => context.route('**/*', route => {
     const url = new URL(route.request().url()), name = url.pathname.slice(1) || 'index.html', contentType = TYPES[path.extname(name)];
     if (url.origin != HOST || files[name] === null) return route.abort();

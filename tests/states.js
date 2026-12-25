@@ -1,11 +1,11 @@
 // Takes a phone and a desktop picture of each state in docs/flows/card.md, and checks the headline each one opens with.
-// Run: node tests/states.js (add --dark for dark), then look in tests/practice/shots/card
+// Run: node tests/states.js (add --dark for dark), then look in tests/shots/card
 const { chromium } = require('playwright');
 const fs = require('node:fs'), path = require('node:path');
 const { HOST, serve, go } = require('./serve.js');
 const Rules = require('../rules.js');
 const week = require('../weeks/16.json');
-const out = path.join(__dirname, 'practice/shots/card');
+const out = path.join(__dirname, 'shots/card');
 const game = ab => week.games.find(g => g.a.ab == ab || g.h.ab == ab);
 
 // {team: [units, number once it's in]}

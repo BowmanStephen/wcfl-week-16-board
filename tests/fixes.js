@@ -1,7 +1,7 @@
 // What the audit and the break-it review left over: disagreeing with the board, blocked copies, the last calls near kickoff.
 // Run: node tests/fixes.js
 const { chromium } = require('playwright');
-const { HOST, serve, go } = require('./serve.js');
+const { HOST, serve, go, settle } = require('./serve.js');
 const week = require('../weeks/16.json');
 
 const TONIGHT = '2026-12-25T05:00:00Z';
@@ -31,7 +31,6 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   }
   const text = async (page, q) => (await page.locator(q).allInnerTexts()).join(' | ').replace(/\s+/g, ' ');
   const pick = (page, ab) => page.evaluate(i => myPick(byId(i)), id(ab));
-  const settle = page => page.waitForTimeout(450);
 
   const tests = {
     async disagreeing() {
