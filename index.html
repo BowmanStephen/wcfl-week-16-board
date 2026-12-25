@@ -183,14 +183,16 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 <section><h3>What this can't tell you</h3><p>The test uses opening and late lines recorded by Prediction Tracker, not your contest's lines. Even a real 53% edge loses often over a single week.</p></section></div></template>
 <div id="slip" hidden><div><p id="txt" aria-live="polite"></p><button id="cp" aria-describedby="txt">Copy picks</button></div></div>
 <script src="rules.js"></script>
+<script src="sync.js"></script>
 <script>
 // Saved picks. Every change starts from what is stored now, so a second open tab can't wipe the first one's picks.
 // ok turns false when the browser refuses to save. Picks then live only in this page, and the page says so.
 // Each week's picks are saved under their own name, so one week can never show another's.
+const opened={}; // the weeks open in this page, by name
 const saved=week=>{const K='wcfl-week-'+week;let v={},f=()=>{};
 const load=()=>{try{const x=JSON.parse(localStorage.getItem(K)||'{}');if(x&&typeof x=='object'&&!Array.isArray(x))v=x}catch{}};load();
-const S={ok:true,watch(g){f=g;g(v)},change(g){if(S.ok)load();g(v);try{localStorage.setItem(K,JSON.stringify(v));S.ok=true}catch{S.ok=false}f(v)}};
-addEventListener('storage',e=>{if(S.ok&&(e.key==K||e.key==null)){load();f(v)}});return S};
+const S={ok:true,watch(g){f=g;g(v)},change(g){if(S.ok)load();g(v);try{localStorage.setItem(K,JSON.stringify(v));S.ok=true}catch{S.ok=false}f(v);Sync.nudge()}};
+addEventListener('storage',e=>{if(S.ok&&(e.key==K||e.key==null)){load();f(v)}});return opened[week]=S};
 let pi;
 
 // One week's games, prices and market ids, from weeks/<week>.json. openWeek fills these in.
@@ -491,7 +493,9 @@ ${lost?`<p class="mu sm">${lost} finished game${lost==1?' has':'s have'} no scor
 <div class="noload"><button data-hist="1"${n?'':' disabled'}>Copy the history</button></div>`}
 const history1=()=>weeksNow().map(w=>{const y=Rules.record(w.t.you);return[`${w.title}: ${w.t.L.length?`${wlp(y)}, ${units1(y.units)} won${w.t.judged?`, ${w.t.good} of ${w.t.judged} good numbers`:''}`:'no finished entries'}. The board ${wlp(Rules.record(w.t.card))}.`,
 ...w.t.L.map(x=>`  ${nameNum(x)}${x.p.units?', '+units1(x.p.units):''}: ${x.state}${x.state=='push'?'':' by '+Math.abs(x.margin)}, ${x.k?pc(x.k.p)+' at kickoff':'no kickoff price'}${x.p.reason?`. Why: ${x.p.reason}`:''}${w.d['answer:'+x.g.id]?`. Looking back: ${String(w.d['answer:'+x.g.id]).replace(/\s+/g,' ')}`:''}`)].join('\n')}).join('\n\n');
-const review=()=>`<div class="seg spn" role="group" aria-label="Review">${[['week','This week'],['season','Season']].map(s=>`<button data-span="${s[0]}" aria-pressed="${span==s[0]}">${s[1]}</button>`).join('')}</div>${span=='week'?reviewWeek():season()}`;
+const SYNCED={off:()=>'These picks are only on this device.',waiting:()=>'Getting the picks from your other devices\u2026',on:()=>`Shared between your devices, last synced ${at(Sync.at)}.`,
+down:()=>"Couldn't reach your shared picks. This device has its own copy and will keep trying.",refused:()=>"This device's link isn't right any more. Open your private link again to share picks."};
+const review=()=>`<div class="seg spn" role="group" aria-label="Review">${[['week','This week'],['season','Season']].map(s=>`<button data-span="${s[0]}" aria-pressed="${span==s[0]}">${s[1]}</button>`).join('')}</div>${span=='week'?reviewWeek():season()}<p class="mu sm" data-d="sync" style="margin-top:22px">${SYNCED[Sync.state]()}</p>`;
 
 // Update the page in place, so a price change never moves focus, closes a panel or swallows a tap.
 function morph(a,b){if(a.nodeType!=b.nodeType||a.nodeName!=b.nodeName||key(a)!=key(b))return a.replaceWith(b);
@@ -577,7 +581,7 @@ function visit(v,g){chosen=true;keep();try{history.pushState(null,'',address(v,g
 function pin(g){chosen=true;try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'',address(f,g))}catch{}}
 // Your games are the ones you picked. The board opens on Live from the first kickoff to the last final, then on Review, and on Card otherwise.
 function startView(){const L=picked(),recent=g=>shutAt(g)&&Date.now()-new Date(g.t)<18e6;if(!L.length)return'card';return L.every(g=>phase(g)==2)?'review':L.some(g=>phase(g)==0||recent(g))?'live':'card'}
-function arrive(){clearTimeout(saving);const l=readLink(),was=history.state;chosen=!!l;kept.clear();took=null;if(was?.open){openGames.clear();for(const i of was.open)openGames.add(i)}if(l?.g)openGames.add(l.g.id);f=l?.v||startView();draw();
+function arrive(){clearTimeout(saving);const l=readLink(),was=history.state;chosen=!!l||Sync.linked;kept.clear();took=null;if(was?.open){openGames.clear();for(const i of was.open)openGames.add(i)}if(l?.g)openGames.add(l.g.id);f=l?.v||(Sync.linked?'review':startView());draw(); // a private link shows its answer on Review
 const a=l?.g&&$('#g'+l.g.id);if(was?.y!=null)scrollTo(0,was.y);else if(a){a.scrollIntoView();a.focus({preventScroll:true})}else scrollTo(0,0)}
 addEventListener('popstate',()=>{if(!D)return;const w=new URLSearchParams(location.search).get('week');if(w&&w!=WEEK.id)location.reload();else arrive()});
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}}
@@ -591,7 +595,7 @@ $('#st').textContent=`Contest spreads against the sportsbooks, the exchanges and
 function openWeek(id,w){WEEK={...w,id};D={stamp:w.linesAt,games:w.games};M={stamp:w.polymarketAt,base:w.polymarketBase,g:w.history};X=w.markets;KS=w.kalshi||{};KX_AT=w.kalshiAt;HOME=w.bookTeams;C=w.colors;
 for(const i in KS)KQ[X[i].k.w]=KS[i][0],X[i].k.c.forEach((c,j)=>KQ[c[1]]=KS[i][j+1]);
 Object.assign(N.kx,KQ);document.title=$('h1').textContent=`WCFL ${w.title} board`;pi={state:saved(id)};
-let first=true;pi.state.watch(s=>{P=s||{};if(first){first=false;arrive()}else draw()});setInterval(draw,60000);poll().then(()=>{if(!chosen){f=startView();draw()}});setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw();poll()})}
+let first=true;pi.state.watch(s=>{P=s||{};if(first){first=false;arrive()}else draw()});Sync.start(opened,draw);setInterval(draw,60000);poll().then(()=>{if(!chosen){f=startView();draw()}});setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw();poll()})}
 // Opens the last week in weeks/index.json. ?week= opens an earlier one.
 const file=async u=>{const r=await fetch(u,{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error(r.status);return r.json()};
 async function start(){put('#list','<p class="mu" role="status">Loading the games\u2026</p>');let id,w;

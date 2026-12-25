@@ -62,6 +62,13 @@ const weeks = { 'weeks/index.json': JSON.stringify({ weeks: ['16', '17'] }), 'we
     await b.close();
   }
 
+  { // The private link from sync.js wins over the place that fits the moment, and its key never gets back into the address.
+    const b = await board({ link: '#sync=' + 'k'.repeat(40), now: '2026-12-27T19:20:00Z', save: pick('CAR'), scores: { CAR: ['10-7', 'Q2', '1:10'] } });
+    ok('a private link opens on Review', await b.view() == 'review', await b.view());
+    await go(b.page, 'nfl'); await b.page.goBack(); await b.ready();
+    ok('and its key is gone from the address, Back included', !/sync/.test(b.page.url()), b.page.url());
+    await b.close();
+  }
   { // Back, refresh, and a place you chose staying chosen.
     const b = await board({ now: '2026-12-27T19:20:00Z', save: pick('CAR'), scores: { CAR: ['10-7', 'Q2', '1:10'] } }), { page } = b;
     await go(page, 'nfl'); ok('the address follows you', await b.hash() == '#find/nfl', await b.hash());

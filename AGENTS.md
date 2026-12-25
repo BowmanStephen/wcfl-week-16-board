@@ -11,4 +11,5 @@ One static page, `index.html`, served by GitHub Pages from `main`. There is no b
 - **Set the clock.** Most bugs show up near a kickoff. In Playwright, call `page.clock.install({time})` before `goto`. Useful times: `2026-12-25T05:00Z` (nothing started today), `2026-12-27T17:59:35Z` (just before six games kick off).
 - **Look at both sizes.** Check 1280x800 and a 390x844 phone, in light and dark.
 - **Saved picks.** They live in the browser under `wcfl-week-16`, one key per game. Older saves must keep loading.
+- **Shared picks.** `sync.js` shares them between the owner's devices through `relay/api/picks.js` and one private file. Each device gets its key from a private link. Never put that link or key in this repo, a pull request or a test.
 - **Known problems.** [docs/audit.md](docs/audit.md) lists them in order.
