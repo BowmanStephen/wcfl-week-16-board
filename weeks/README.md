@@ -7,6 +7,7 @@ A name is used for good: picks are saved in the browser as `wcfl-week-<name>`. N
 | In the file | What it is |
 |---|---|
 | `title`, `splashAt` | "Week 16", and when the contest numbers were taken, in words |
+| `season` | The year the season started. The season view adds up weeks that share it |
 | `linesAt`, `polymarketAt`, `kalshiAt` | When the saved sportsbook, Polymarket and Kalshi figures are from |
 | `games` | One line per game. `cs` is the home team's contest number, `mk` the market's, `card` the board's side and units |
 | `history`, `polymarketBase` | A week of Polymarket prices per game. Hours count from `polymarketBase` |
