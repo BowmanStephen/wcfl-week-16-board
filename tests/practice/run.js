@@ -85,7 +85,7 @@ async function open(browser, [width, height], onRequest) {
 // Wait until the board has asked for everything it wants and drawn the answers.
 const settled = page => page.waitForFunction(() => !polling);
 
-async function run(browser, moment, size, board) {
+async function start(browser, moment, size, board) {
   const state = { elapsed: 0, cut: [] }, feeds = fakes(moment, board, state);
   const { context, page, problems } = await open(browser, size, (req, url) => {
     const feed = feeds[url.hostname];
@@ -97,10 +97,15 @@ async function run(browser, moment, size, board) {
   if (picks.length) await page.addInitScript(p => localStorage.setItem('wcfl-week-16', JSON.stringify(p)), Object.fromEntries(picks));
   await page.goto(HOST + '/');
   await settled(page);
+  // The board asks again every ten seconds. Go a step at a time so each round finishes before the next.
+  const step = async () => { state.elapsed += 10000; await page.clock.runFor(10000); await settled(page) };
+  return { state, step, context, page, problems };
+}
+
+async function run(browser, moment, size, board) {
+  const { state, step, context, page, problems } = await start(browser, moment, size, board);
   if (moment.cut) {
     state.cut = moment.cut;
-    // The board asks again every ten seconds. Go a step at a time so each round finishes before the next.
-    const step = async () => { state.elapsed += 10000; await page.clock.runFor(10000); await settled(page) };
     while (state.elapsed < (moment.cutFor || 300) * 1000) await step();
     if (moment.back) { state.cut = []; await step() }
   }
@@ -114,15 +119,49 @@ async function run(browser, moment, size, board) {
   return problems;
 }
 
+// On a phone: a live game is the first thing under the tiles, a game that ends doesn't move the one you're looking at, and a final still opens.
+async function ending(browser, board) {
+  const moment = structuredClone(moments.find(m => m.name == '2-mid-afternoon'));
+  const { step, context, page, problems } = await start(browser, moment, WIDTHS[0], board);
+  const top = n => page.evaluate(n => document.querySelectorAll('#list article')[n].getBoundingClientRect().top, n);
+  const [ends, stays] = await page.evaluate(() => [...document.querySelectorAll('#list article')].slice(0, 2).map(a => a.id));
+  const y = id => page.evaluate(id => document.getElementById(id).getBoundingClientRect().top, id);
+  await page.evaluate(() => { const u = document.querySelector('.units').getBoundingClientRect(); scrollBy(0, u.bottom - 64) });
+  if (await top(0) > WIDTHS[0][1] - 150) problems.push('no live game on the first screen under the tiles');
+  const before = await y(stays);
+  const g = board.D.games.find(g => 'g' + g.id == ends);
+  moment.scores[g.a.ab + '@' + g.h.ab] = ['20-18', 'end'];
+  await step();
+  const after = await y(stays);
+  if (Math.abs(after - before) > 1) problems.push(`the game you were looking at moved ${Math.round(after - before)}px when another one ended`);
+  if (await page.evaluate(() => [...document.querySelectorAll('.line1')].some(a => a.offsetHeight > 48))) problems.push('a final wraps onto a second line');
+  if (await page.locator(`#${ends} .two`).count()) problems.push('a final should be one line');
+  if ((await page.locator('#list article').first().getAttribute('id')) == ends) problems.push('a final should leave the top of the list');
+  await page.locator(`#${ends} .row`).click();
+  if (!await page.locator(`#${ends} .body .score`).count()) problems.push('a final should open in full');
+  // One you have open when it ends stays where it is too.
+  await page.locator(`#${stays} .row`).click();
+  const was = await y(stays), g2 = board.D.games.find(g => 'g' + g.id == stays);
+  moment.scores[g2.a.ab + '@' + g2.h.ab] = ['20-17', 'end'];
+  await step();
+  const now = await y(stays);
+  if (Math.abs(now - was) > 1) problems.push(`the game you had open moved ${Math.round(now - was)}px when it ended`);
+  await context.close();
+  return problems;
+}
+
 async function check(page, { expect }, problems) {
   const seen = await page.evaluate(() => ({
     record: document.querySelector('.tally')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
     feeds: document.querySelector('#feeds').innerText,
+    lists: [...document.querySelectorAll('#list h2, #list article')].reduce((l, e) => (e.matches('h2') ? l.push([e.innerText, 0]) : l.at(-1)[1]++, l), []),
     tiles: Object.fromEntries([...document.querySelectorAll('.unit')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
   }));
   const says = (what, text, want) => text?.includes(want) || problems.push(`${what} should say "${want}" but says "${(text ?? 'nothing').replace(/\s+/g, ' ')}"`);
   // The record has to start with these words, so a second record in front of it is caught too.
   if (!(seen.record + ',').startsWith(expect.record + ',')) problems.push(`record should be "${expect.record}" but is "${seen.record}"`);
+  const lists = l => l.map(x => x.join(' ')).join(', ');
+  if (expect.lists && lists(seen.lists) != lists(Object.entries(expect.lists))) problems.push(`the list should run "${lists(Object.entries(expect.lists))}" but runs "${lists(seen.lists)}"`);
   for (const f of expect.feeds) says('feeds', seen.feeds, f);
   for (const [team, want] of Object.entries(expect.tiles)) says(team + ' tile', seen.tiles[team], want);
 }
@@ -144,7 +183,11 @@ async function check(page, { expect }, problems) {
       for (const p of new Set(problems)) console.log('     ' + p);
       failed += problems.length > 0;
     }
+    const problems = await ending(browser, board);
+    console.log(`${problems.length ? 'FAIL' : 'ok  '} a game ends while you are reading`);
+    for (const p of problems) console.log('     ' + p);
+    failed += problems.length > 0;
   } finally { await browser.close() }
-  console.log(failed ? `${failed} of ${moments.length * WIDTHS.length} views are wrong` : `All ${moments.length * WIDTHS.length} views are right. Screenshots are in tests/practice/shots`);
+  console.log(failed ? `${failed} of ${moments.length * WIDTHS.length + 1} checks failed` : `All ${moments.length * WIDTHS.length + 1} checks passed. Screenshots are in tests/practice/shots`);
   process.exitCode = failed ? 1 : 0;
 })();

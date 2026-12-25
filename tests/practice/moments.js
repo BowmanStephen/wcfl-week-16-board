@@ -1,6 +1,7 @@
 // The made-up Sunday, at ten moments. Every score here is invented, and none of it is loaded by the board.
 // Scores are away first, the way Polymarket sends them. `end` is a final. `at` is Eastern time.
 // `picks` are the sides you tapped, if any. `expect` is what the board has to say, worked out by hand from the scores and the contest numbers.
+// `lists` is the headings down the game list, each with how many games it holds.
 const F = 'end';
 
 const beforeSunday = {
@@ -35,27 +36,27 @@ const staleTiles = {
 module.exports = [
   {
     name: '1-before-kickoff', at: '2026-12-27T12:20:00-05:00', scores: beforeSunday,
-    expect: {
+    expect: { lists: { 'Sunday, Dec 27': 5, Finished: 3 },
       record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'],
       tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'to cover', ATL: 'to cover', NYJ: 'to cover', TEN: 'to cover', KC: 'to cover' },
     },
   },
   {
     name: '2-mid-afternoon', at: '2026-12-27T14:20:00-05:00', scores: afternoon,
-    expect: { record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: afternoonTiles },
+    expect: { lists: { 'Playing now': 3, 'Sunday, Dec 27': 2, Finished: 3 }, record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: afternoonTiles },
   },
   {
     // 4:26 PM: the Chiefs have kicked off and nobody has reported a score yet.
     name: '3-late-kickoff', at: '2026-12-27T16:26:00-05:00',
     scores: { ...beforeSunday, ...earlyFinals, 'TEN@LV': ['7-0', 'Q1', '3:30'] },
-    expect: {
+    expect: { lists: { 'Playing now': 2, Finished: 6 },
       record: 'The board 3-2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'],
       tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Lost', ATL: 'Push', NYJ: 'Won', TEN: 'Covering by 10', KC: 'No score yet' },
     },
   },
   {
     name: '4-all-final', at: '2026-12-29T00:30:00-05:00', scores: { ...beforeSunday, ...earlyFinals, ...lateFinals },
-    expect: {
+    expect: { lists: { Finished: 8 },
       record: 'The board 4-3-1', feeds: ['Kalshi live'],
       tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Lost', ATL: 'Push', NYJ: 'Won', TEN: 'Won', KC: 'Lost' },
     },
@@ -87,7 +88,7 @@ module.exports = [
   },
   {
     name: '9-scores-stopped', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['scores'], cutFor: 130,
-    expect: { record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: staleTiles },
+    expect: { lists: { 'Playing now': 3, 'Sunday, Dec 27': 2, Finished: 3 }, record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: staleTiles },
   },
   {
     name: '10-scores-back', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['scores'], cutFor: 300, back: true,
