@@ -37,7 +37,7 @@ nav small{font-size:13px;margin-left:5px;font-weight:450}
 .score{display:flex;gap:26px;font-size:46px}.score small{font-size:15px;font-weight:650;letter-spacing:0;font-stretch:100%;margin-left:6px;color:var(--mu)}
 .cush{margin-top:12px}.cush b{display:inline-block;margin-right:6px;padding:3px 11px;border-radius:99px;font-size:15px;font-weight:650;box-shadow:inset 0 0 0 1.5px var(--tx)}.cush .yes{background:var(--tx);color:var(--card)}
 .nowp{margin-top:10px}
-.tally{margin-bottom:14px}.tally b{font-size:26px;margin-right:4px}
+.tally{display:flex;flex-wrap:wrap;gap:2px 28px;margin-bottom:14px}.tally b{font-size:26px;margin-left:4px}
 
 /* The ten-unit card: one column of width is one unit */
 .units{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -151,6 +151,13 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:12px 16px;font-size:15px;pad
 article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;padding:4px 10px}.side .disc{width:32px;height:32px}.side .nm{font-size:16px}.side .ab{display:inline}.side .fu,.side small,.row .tg{display:none}.body{padding:12px 4px 0}.cov .wide{font-size:27px}.score{font-size:40px}.side .wide{font-size:22px}.cov{gap:4px 22px}.lane{grid-template-columns:68px 1fr 88px;gap:8px}
 .lx .tr{justify-content:center}.lx .tr span:nth-child(odd),.lx>span:last-child,.x{display:none}.ev{grid-template-columns:1fr auto}.ev .vl{grid-column:1/-1;grid-row:2}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:12px}
 .lead{grid-template-columns:1fr}.lead button{min-height:0}.seg{width:100%}.seg button{flex:1;padding:0 6px}.mv{grid-template-columns:1fr auto}.mv .tk{grid-column:1/-1;grid-row:2}#slip>div{padding-left:16px}#cp{padding:0 16px}#txt.none+#cp{display:none}#slip>div:has(.none){padding:10px 18px;justify-content:center;width:fit-content}.how section{padding:18px 16px}}
+/* Started tiles: the score is the big number. Finished ones trade the team color for a tint. */
+.unit.on .wide{font-size:clamp(24px,3.7vw,50px)}.unit.u2.on .wide{font-size:clamp(52px,7.4vw,92px)}
+.unit.end{background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--tx)}
+.mk{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;padding:3px 11px;border-radius:14px;font-size:14px;line-height:1.4;font-weight:700;box-shadow:inset 0 0 0 1.5px currentColor}
+.mk svg{flex:none;width:11px;height:10px}.mk path{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mk.covering{background:var(--k);color:var(--c);box-shadow:none}.mk.won{background:var(--tx);color:var(--card);box-shadow:none}
+@media(max-width:640px){.unit.on .wide{font-size:min(10.2vw,42px)}.unit.u2.on .wide{font-size:min(22vw,92px)}}
 @media(prefers-reduced-motion:no-preference){.in .unit,.in article,.in .rows,.in .lead button{animation:up .32s both cubic-bezier(.2,.7,.2,1)}.in>*:nth-child(3){animation-delay:.05s}.units .unit:nth-child(n){animation-delay:calc(var(--i)*28ms)}@keyframes up{from{opacity:0;transform:translateY(10px)}}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.tick{animation:none}}
 @media(forced-colors:active){.split .bar i,.lane .tr i,.tk i,.rg i{forced-color-adjust:none}}
@@ -376,8 +383,18 @@ const own=L.filter(g=>P['pick:'+g.id]&&P['pick:'+g.id]!=g.card.s);
 const say=took?`Took ${took.length} lean${took.length==1?'':'s'}.${own.length?` Kept your ${names(own)}.`:''}`:n?'':'You have a side in every open lean.';
 return `<div class="take">${n?`<button data-take="1">Take ${n==L.length?n==1?'the open lean':`all ${n} open leans`:`the other ${n==1?'lean':n+' leans'}`}</button>`:''}<span role="status">${say}</span>${took?'<button class="undo" data-undo="1">Undo</button>':''}</div>`}
 // The card: ten columns' worth of width, one per unit
-const units=()=>`${tally()}${take()}<div class="units">${D.games.filter(g=>g.card).map((g,i)=>{const t=g.card.s,u=g.card.u;return `<button class="unit${u>1?' u2':''}" data-jump="${g.id}" style="${tone(t)};--i:${i}"><span class="hd">${disc(team(g,t))}<span>${E(team(g,t).nm)}<small>${u} unit${u>1?'s':''}</small></span></span><span class="wide">${line(g,t)}</span><span class="ft">${E(where(g,t))}, ${shutAt(g)?(s=>s?`${t==g.h.ab?s.h+'\u2011'+s.a:s.a+'\u2011'+s.h} ${s.end?'final':s.p}`:'closed')(standing(g,t)):short(g.t)}<br>${(s=>s?s.word:pc(bookCover(g,t))+' to cover')(shutAt(g)&&standing(g,t))}</span></button>`}).join('')}</div><div class="sub sm mu"><p>Ten units, drawn to size. Splash lines from about 2 PM ET Thursday, cover chances from the sportsbooks, ${booksNow()}.</p><p>Tap one to see its game.</p></div>`;
-const tally=()=>{const r=Rules.record(D.games.filter(g=>g.card).map(g=>({state:standing(g,g.card.s)?.state,units:g.card.u})));if(!(r.won+r.lost+r.push))return'';return `<p class="tally"><b class="wide">${r.won}-${r.lost}${r.push?'-'+r.push:''}</b> on the card so far, ${r.units} unit${r.units==1?'':'s'} won</p>`};
+// A tile leads with its number until there is a score, and with the score after that. A finished one fades and says how it ended.
+const TICK={won:'M1 5.5 4 8.5 10 1.5',lost:'M1.5 1.5 9 9M9 1.5 1.5 9',push:'M1 3.5H10M1 7.5H10'},ENDED={won:'Won',lost:'Lost',push:'Push'};
+function tile(g,i){const t=g.card.s,u=g.card.u,size=`${u} unit${u>1?'s':''}`,on=shutAt(g),s=on&&standing(g,t),end=s&&s.end;
+const big=!s?line(g,t):t==g.h.ab?s.h+'\u2011'+s.a:s.a+'\u2011'+s.h;
+const mark=!on?'':`<span class="mk ${s?s.state:''}">${end?`<svg viewBox="0 0 11 10" aria-hidden="true"><path d="${TICK[s.state]}"/></svg>${ENDED[s.state]}`:!s?'No score yet':s.state=='even'?'On the number':s.word}</span>`;
+const foot=!on?`${short(g.t)}<br>${pc(bookCover(g,t))} to cover`:end?`final${s.state=='push'?'':'<br>'+s.word}`:s?clock(s):'started';
+return `<button class="unit${u>1?' u2':''}${on?' on':''}${end?' end':''}" data-jump="${g.id}" style="${tone(t)};--i:${i}"><span class="hd">${disc(team(g,t))}<span>${E(team(g,t).nm)}<small>${s?line(g,t)+', ':''}${size}</small></span></span><span class="wide">${big}</span>${mark}<span class="ft">${E(where(g,t))}, ${foot}</span></button>`}
+const units=()=>`${tally()}${take()}<div class="units">${D.games.filter(g=>g.card).map(tile).join('')}</div><div class="sub sm mu"><p>Ten units, drawn to size. Splash lines from about 2 PM ET Thursday, cover chances from the sportsbooks, ${booksNow()}.</p><p>Tap one to see its game.</p></div>`;
+// Two records: yours, from the sides you tapped, and the board's, from its card. Yours has no units until picks have sizes.
+const recordOf=side=>Rules.record(D.games.filter(side).map(g=>({state:standing(g,side(g))?.state,units:g.card?.u})));
+const wl=(who,r,units)=>r.won+r.lost+r.push?`<span>${who} <b class="wide">${r.won}-${r.lost}${r.push?'-'+r.push:''}</b>${units?`, ${r.units} unit${r.units==1?'':'s'} won`:''}</span> `:'';
+const tally=()=>{const h=wl('You',recordOf(g=>P['pick:'+g.id]))+wl('The board',recordOf(g=>g.card?.s),1);return h&&`<p class="tally">${h}</p>`};
 // When a figure is from: the sportsbook lines are fixed, and an exchange price only needs a time once it stops being live.
 const bookAt=g=>g.bt&&!shutAt(g)&&fresh(g.bt)?'':stampET(g.bt||D.stamp);
 // The oldest lines among the games still open, for places that speak for all of them.
