@@ -5,7 +5,8 @@ One static page, `index.html`, served by GitHub Pages from `main`. There is no b
 - **Words.** Read [GLOSSARY.md](GLOSSARY.md) first and use its words, in the page and in code. If you need a word it doesn't have, ask the owner and add it.
 - **Public repo.** Never commit keys, private details or paid component code.
 - **Open it.** Open `index.html` in a browser. Live prices come from outside services, and the page falls back to saved ones when they can't be reached.
-- **Test it.** Run `node tests/card.js`. It needs Playwright with Chromium.
+- **Test it.** Run `npm install` once, then `npm test`. `npm run practice` plays a made-up Sunday at six moments and saves screenshots. If you change what a tile or the record says, update `tests/practice/moments.js`.
+- **Rules.** Units, legal cards, stages and grading live in `rules.js`, with nothing about the page in them.
 - **Set the clock.** Most bugs show up near a kickoff. In Playwright, call `page.clock.install({time})` before `goto`. Useful times: `2026-12-25T05:00Z` (nothing started today), `2026-12-27T17:59:35Z` (just before six games kick off).
 - **Look at both sizes.** Check 1280x800 and a 390x844 phone, in light and dark.
 - **Saved picks.** They live in the browser under `wcfl-week-16`, one key per game. Older saves must keep loading.
