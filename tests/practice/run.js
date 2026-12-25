@@ -14,7 +14,6 @@ const swap = process.argv.includes('--swap');
 const HOST = 'http://practice.test';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const WIDTHS = [[390, 844], [1280, 800]];
-const CUT_FOR = 5 * 60 * 1000;
 
 function boardFile(url) {
   const name = url.pathname == '/' ? 'index.html' : url.pathname.slice(1);
@@ -48,7 +47,7 @@ function fakes(moment, board, state) {
   }
   return {
     'clob.polymarket.com': ['polymarket', req => Object.fromEntries(req.postDataJSON().map(q => [q.token_id, String(polymarket[q.token_id])]))],
-    'gamma-api.polymarket.com': ['polymarket', (req, url) => ({
+    'gamma-api.polymarket.com': ['scores', (req, url) => ({
       events: board.D.games.filter(g => at(g) && url.searchParams.getAll('slug').includes(board.X[g.id].s)).map(g => {
         const [score, period, elapsed] = at(g), ended = period == 'end';
         return { slug: board.X[g.id].s, score, period: ended ? 'FT' : period, elapsed, live: !ended, ended };
@@ -101,7 +100,9 @@ async function run(browser, moment, size, board) {
   if (moment.cut) {
     state.cut = moment.cut;
     // The board asks again every ten seconds. Go a step at a time so each round finishes before the next.
-    for (; state.elapsed < CUT_FOR;) { state.elapsed += 10000; await page.clock.runFor(10000); await settled(page) }
+    const step = async () => { state.elapsed += 10000; await page.clock.runFor(10000); await settled(page) };
+    while (state.elapsed < (moment.cutFor || 300) * 1000) await step();
+    if (moment.back) { state.cut = []; await step() }
   }
   await page.evaluate(() => document.fonts.ready);
   // Logos load as you scroll. Ask for them all now, so each one has fallen back to letters before the screenshot.

@@ -1,4 +1,4 @@
-// The made-up Sunday, at seven moments. Every score here is invented, and none of it is loaded by the board.
+// The made-up Sunday, at ten moments. Every score here is invented, and none of it is loaded by the board.
 // Scores are away first, the way Polymarket sends them. `end` is a final. `at` is Eastern time.
 // `picks` are the sides you tapped, if any. `expect` is what the board has to say, worked out by hand from the scores and the contest numbers.
 const F = 'end';
@@ -25,6 +25,11 @@ const afternoon = { ...beforeSunday, ...earlyGames };
 const afternoonTiles = {
   UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Covering by 0.5',
   ATL: 'On the number', NYJ: 'Short by 6.5', TEN: 'to cover', KC: 'to cover',
+};
+
+// The same tiles once the scores are more than two minutes old. Finals still stand.
+const staleTiles = {
+  ...afternoonTiles, CAR: 'Score from 2:20 PM ET', ATL: 'Score from 2:20 PM ET', NYJ: 'Score from 2:20 PM ET',
 };
 
 module.exports = [
@@ -57,13 +62,13 @@ module.exports = [
   },
   {
     // Everything stops at 2:20 PM and the board stays open for five more minutes.
-    name: '5-feeds-down', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['polymarket', 'kalshi', 'books'],
-    expect: { record: 'The board 2-1', feeds: ['Polymarket as of 2:20 PM ET', 'Kalshi as of 2:20 PM ET', 'Sportsbooks as of 2:20 PM ET'], tiles: afternoonTiles },
+    name: '5-feeds-down', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['polymarket', 'scores', 'kalshi', 'books'],
+    expect: { record: 'The board 2-1', feeds: ['Polymarket as of 2:20 PM ET', 'Kalshi as of 2:20 PM ET', 'Sportsbooks as of 2:20 PM ET'], tiles: staleTiles },
   },
   {
     // One feed up and one down.
-    name: '6-polymarket-down', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['polymarket'],
-    expect: { record: 'The board 2-1', feeds: ['Polymarket as of 2:20 PM ET', 'Kalshi live', 'Sportsbooks live'], tiles: afternoonTiles },
+    name: '6-polymarket-down', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['polymarket', 'scores'],
+    expect: { record: 'The board 2-1', feeds: ['Polymarket as of 2:20 PM ET', 'Kalshi live', 'Sportsbooks live'], tiles: staleTiles },
   },
   {
     // You took the Steelers against the board's Panthers, and Tulane, which isn't on the board's card at all.
@@ -74,5 +79,18 @@ module.exports = [
       record: 'You 2-1-1 The board 4-1-1, 5 units won', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'],
       tiles: { UNLV: 'Won', UNC: 'Lost', MINN: 'Won', CAR: 'Won', ATL: 'Push', NYJ: 'Won', TEN: 'No score yet', KC: 'No score yet' },
     },
+  },
+  {
+    // Only the scores stop. Under two minutes is not worth a warning.
+    name: '8-scores-late', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['scores'], cutFor: 110,
+    expect: { record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: afternoonTiles },
+  },
+  {
+    name: '9-scores-stopped', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['scores'], cutFor: 130,
+    expect: { record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: staleTiles },
+  },
+  {
+    name: '10-scores-back', at: '2026-12-27T14:20:00-05:00', scores: afternoon, cut: ['scores'], cutFor: 300, back: true,
+    expect: { record: 'The board 2-1', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: afternoonTiles },
   },
 ];
