@@ -40,7 +40,7 @@ A pick with no size counts as not on the card yet. It has to be sized before it 
 
 - **Take a side.** Before kickoff only. Changing sides keeps the size and drops the reason and the number.
 - **Drop it.** Before kickoff only, and only when it isn't in. Undo, or taking the same side again, brings back its size and reason.
-- **Size it.** 1, 2 or 3 units, or your 5 once a season. A size that no legal card has room for can't be chosen, so shrink or drop another pick first.
+- **Size it.** 1, 2 or 3 units, or your 5 once a season. A size that no legal card has room for is grayed out. Tapping it says what else would have to change, and offers to do both.
 - **Say why.** One line. It can be blank.
 - **Mark it in.** Freezes Splash's number at that moment.
 - **Splash moves.** A pick follows. A pick that's in doesn't.

@@ -87,6 +87,63 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       for (let i = 0; i < 40 && !await small.evaluate(() => document.activeElement.matches('.hl .go')); i++) await small.keyboard.press('Shift+Tab');
       ok('the pick shows above its button', await small.evaluate(() => document.querySelector('.hl .pt').getBoundingClientRect().top >= document.querySelector('#nav').getBoundingClientRect().bottom - 1));
     },
+    async onlyATwoFits() {
+      // Eight units as a 3 and five 1s: only a 2 finishes it, and nothing takes a 2 by itself.
+      const eight = { UNC: [1], MINN: [1], ATL: [1], NYJ: [1], TEN: [1], KC: [3] };
+      for (const options of [{}, phone]) {
+        const page = await card(NIGHT, eight, options);
+        await page.click('.hl [data-x=take].gh'); await page.clock.runFor(500);
+        ok('a pick that only fits as a 2 is asked for its size', /Steelers needs a size/.test(await head(page)) && !/No room/.test(await page.innerText('#list')), await head(page));
+        await page.click('.hl [data-u="2"]'); await page.clock.runFor(500);
+        ok('and the 2 finishes the card', await page.evaluate(() => cardNow().state) == 'complete', await head(page));
+        const late = await card('2026-12-28T00:30Z', { ...allIn(eight), DAL: [null] }, options);
+        ok('it still gets its last-hour warning', /Cowboys isn't in on Splash.*50 minutes.*Pick a size first/.test(await head(late)) && /Put Cowboys in within/.test(await late.innerText('#next')), await head(late));
+        const list = await card(NIGHT, eight, options);
+        ok('its lean can be taken from the list', await list.locator(`[data-d=n${id('CAR')}] .inb`).first().isEnabled());
+      }
+    },
+    async grayedSizes() {
+      const page = await card(NIGHT, { ...nine, CAR: [3] }), row = `[data-d=s${id('KC')}]`;
+      await page.click(`${row} [data-u="3"]`, { force: true });
+      ok('a size with no room says what would make room', /A 3 on Chiefs fits if you make Panthers a 2/.test(await page.innerText(row)) && (await picks(page)).KC.units == 2, await page.innerText(row));
+      await page.click(`${row} [data-x=swap]`); await page.clock.runFor(500);
+      const L = await picks(page);
+      ok('and one tap does both', L.KC.units == 3 && L.CAR.units == 2 && await page.evaluate(() => cardNow().state) == 'complete', L);
+      const full = await card(NIGHT, { ...allIn(ten), UNC: [1] });
+      await full.click(`[data-d=s${id('UNC')}] [data-u="2"]`, { force: true });
+      ok("a size nothing can make room for says so", /No legal card has room for a 2/.test(await full.innerText(`[data-d=s${id('UNC')}]`)), await full.innerText(`[data-d=s${id('UNC')}]`));
+    },
+    async steady() {
+      const page = await card(NIGHT, nine);
+      await page.evaluate(() => { const g = byId(document.querySelector(`#list .li [aria-pressed=true][data-u="2"]`).dataset.i); g.mk += g.h.ab == myPick(g).side ? 6 : -6 });
+      const button = await page.innerText('.hl .go'); // drawn before the market moved
+      await page.evaluate(() => { const b = document.querySelector('.hl .go'); for (const g of D.games) if (g.h.ab == 'KC') g.mk = -20; ACTIONS.fix(null, b.dataset) });
+      const L = await picks(page), three = Object.keys(L).find(k => L[k].units == 3);
+      ok('the fix changes the pick it named, or nothing', !three || button.includes({ CAR: 'Panthers', KC: 'Chiefs' }[three]), [button, three]);
+      const flip = await card(NIGHT, ten);
+      await flip.evaluate(i => { const b = document.querySelector('.hl [data-x=in]').dataset, was = { ...b }; pi.state.change(d => setPick(d, byId(i), { side: 'ILL' })); ACTIONS.in(byId(i), was) }, id('UNC'));
+      ok("It's in never marks the other side in", (await picks(flip)).ILL.number == null, (await picks(flip)).ILL);
+      const typing = await card('2026-12-26T19:29:50Z', ten);
+      await typing.click('.hl input'); await typing.keyboard.type('I think the '); await typing.clock.runFor(20000); await typing.keyboard.type('Heels win');
+      ok('typing in the headline carries on into the last hour', (await picks(typing)).UNC.reason == 'I think the Heels win' && await typing.locator('.hl.hot').count() == 1, (await picks(typing)).UNC);
+      const last = await card(NIGHT, { ...allIn(ten), TEN: [1] });
+      await last.focus('.hl .go'); await last.keyboard.press('Enter'); await last.clock.runFor(1000); await last.keyboard.press('Enter');
+      ok('one Enter too many takes nothing back out', Object.values(await picks(last)).every(p => p.number != null), await focus(last));
+      const keys = await card(NIGHT, ten);
+      await keys.focus('.hl input'); await keys.keyboard.press('Tab'); await keys.keyboard.press('Tab'); await keys.keyboard.press('Enter'); await keys.clock.runFor(500); await keys.keyboard.type('Hook');
+      ok('by keyboard, the next pick starts at its reason', (await picks(keys)).MINN.reason == 'Hook', await focus(keys));
+      const take = await card(NIGHT);
+      await take.focus(`[data-d=n${id('UNC')}] .inb`); await take.keyboard.press('Enter'); await take.clock.runFor(500);
+      ok('focus is never off screen after a take', await take.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement != document.body && r.top >= 0 && r.bottom <= innerHeight }), await focus(take));
+      await keys.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }));
+      await keys.focus('[data-x=copy]'); await keys.keyboard.press('Enter'); await keys.waitForTimeout(100);
+      ok('copying leaves the keyboard on Mark all in', (await focus(keys)).includes('mark'), await focus(keys));
+      const undo = await card('2026-12-27T17:45Z', { CAR: [2] });
+      await undo.click('.hl [data-x=in]'); await undo.clock.runFor(16 * 60e3);
+      ok('Undo lasts ten minutes past kickoff', await undo.locator('[data-x=unmark]').count() == 1);
+      await undo.clock.runFor(10 * 60e3);
+      ok('and no longer', !await undo.locator('[data-x=unmark]').count());
+    },
     async headlines() {
       const spare = await card(NIGHT, { ...ten, GB: [null] });
       ok('a pick with no room never leads', /Next to put in.*North Carolina/.test(await head(spare)) && await spare.locator('.hl .go').count() == 1, await head(spare));

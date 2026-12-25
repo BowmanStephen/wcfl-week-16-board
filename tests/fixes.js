@@ -101,6 +101,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       await page.evaluate(() => { for (const g of D.games) if (!shutAt(g) && !myPick(g) && g.h.ab != 'DET') g.t = '2026-12-27T18:00Z'; draw() });
       await go(page, 'card');
       ok('six 1s and one game can still make ten', /^Make Cowboys a 3 and add a 2/.test(await text(page, '.hl')), await text(page, '.hl'));
+      await settle(page);
       await page.click(`[data-d=s${id('DAL')}] [data-u="3"]`);
       ok('and the size it names can be picked', /2 units left\. Finish with a 2\./.test(await text(page, '.ms')), await text(page, '.ms'));
       await page.click(`[data-d=s${id('DAL')}] [data-u="1"]`); await settle(page);
