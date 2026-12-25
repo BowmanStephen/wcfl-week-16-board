@@ -59,6 +59,7 @@ nav small{font-size:13px;margin-left:5px;font-weight:450}
 .ask textarea{display:block;width:100%;margin:14px 0 8px;padding:12px 14px;border:1.5px solid var(--mu);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;resize:vertical}
 .rvs{max-width:760px}.rvs h2{margin-bottom:2px}.rvs h2 small{font-size:15px;font-weight:550;color:var(--mu)}.rvs ul{margin-top:12px;border-radius:var(--r);background:var(--card)}
 .rvs li{display:flex;gap:14px;padding:14px 18px}.rvs li+li{border-top:1px solid var(--ln)}.rvs li>div:last-child{flex:1;min-width:0}.rvs li p:first-child{display:flex;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}.why2{margin-top:4px;overflow-wrap:anywhere}
+.spn{margin-bottom:26px;width:fit-content}.ssn{width:100%;max-width:760px;margin-top:22px;border-collapse:collapse;font-size:16px}.ssn th,.ssn td{padding:11px 14px 11px 0;border-bottom:1px solid var(--ln);text-align:left}.ssn thead th{font-size:14px;font-weight:550;color:var(--mu)}h2+.ssn{margin-top:0}
 .sub{display:flex;justify-content:space-between;gap:4px 24px;flex-wrap:wrap;margin:12px 0 0}
 
 h2{font-size:22px;font-stretch:112%;font-weight:750;letter-spacing:-.01em;line-height:1.25;margin:38px 0 12px}
@@ -194,7 +195,7 @@ let pi;
 // One week's games, prices and market ids, from weeks/<week>.json. openWeek fills these in.
 // D: games and when their lines are from. M: a week of Polymarket prices. X: market ids. KS: Kalshi prices to start from, taken at KX_AT.
 // HOME: the odds feed's id for each home team. C: team colours, main then alternate, from ESPN's team list.
-let D,M,X,KS,KX_AT,HOME,C,WEEK;
+let D,M,X,KS,KX_AT,HOME,C,WEEK,WEEKS; // WEEKS: every week's name, oldest first
 let f='card',P={};const $=q=>document.querySelector(q),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const sg=n=>n>0?'+'+n:n===0?'PK':String(n),tz={timeZone:'America/New_York'},tm=t=>new Date(t).toLocaleTimeString('en-US',{...tz,hour:'numeric',minute:'2-digit'})+' ET',dy=t=>new Date(t).toLocaleDateString('en-US',{...tz,weekday:'long',month:'short',day:'numeric'});
 // Live prices. X[id]: s = Polymarket event, w = away-win token, c = [home spread, token, 1 if it pays when the home side covers],
@@ -227,8 +228,9 @@ async function pollPm(){const ids=D.games.filter(g=>!N.sc[g.id]?.end).flatMap(g=
 const r=await get('https://clob.polymarket.com/midpoints',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids.map(i=>({token_id:i})))});
 N.pm=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,+v]).filter(e=>e[1]>=0&&e[1]<=1));N.pmAt=Date.now()}
 async function pollScores(){const L=D.games.filter(g=>shutAt(g)&&!N.sc[g.id]?.end);if(!L.length)return;
-const r=await get('https://gamma-api.polymarket.com/events/keyset?include_markets=false&limit=50&'+L.map(g=>'slug='+X[g.id].s).join('&'));
-for(const e of r.events||[]){const g=L.find(g=>X[g.id].s==e.slug),m=/^(\d+)-(\d+)$/.exec(e.score||'');if(g&&m&&(e.live||e.ended))N.sc[g.id]={a:+m[1],h:+m[2],p:e.period||'',c:e.elapsed||'',end:!!e.ended}}}
+await askScores(L,X,N.sc)}
+async function askScores(L,X,sc){const r=await get('https://gamma-api.polymarket.com/events/keyset?include_markets=false&limit=50&'+L.map(g=>'slug='+X[g.id].s).join('&'));
+for(const e of r.events||[]){const g=L.find(g=>X[g.id].s==e.slug),m=/^(\d+)-(\d+)$/.exec(e.score||'');if(g&&m&&(e.live||e.ended))sc[g.id]={a:+m[1],h:+m[2],p:e.period||'',c:e.elapsed||'',end:!!e.ended}}}
 const onKalshi=()=>D.games.some(g=>X[g.id].k);
 async function pollKx(){if(!RELAY||!onKalshi())return;const r=await get(RELAY+'?week='+WEEK.id);N.kx={...N.kx,...r.m};N.kxAt=Date.parse(r.t)}
 // Live sportsbook lines, from the feed behind Action Network's public scoreboard. It covers six books for both leagues, needs no key
@@ -253,7 +255,7 @@ const r=await get(`https://api.actionnetwork.com/web/v2/scoreboard/${path}?perio
 for(const g of open){const e=r.games?.find(e=>e.home_team_id==HOME[g.h.ab]&&Math.abs(new Date(e.start_time)-new Date(g.t))<864e5);if(!e)continue;
 setLines(g,BOOKS.map(b=>{const q=e.markets?.[b]?.event?.spread||[],h=q.find(x=>x.side=='home'),a=q.find(x=>x.side=='away');return h&&a&&!h.is_live&&[h.value,h.odds,a.odds]}).filter(b=>b&&Number.isFinite(b[0])&&b[0]*2%1==0&&Math.abs(b[1])>=100&&Math.abs(b[2])>=100),Date.now())}}))}
 let polling=0;
-async function poll(){if(document.hidden||polling)return;polling=1;await Promise.allSettled([pollPm(),pollScores(),pollKx(),pollBooks()]);polling=0;for(const g of D.games)if(!shutAt(g))W[g.id]={...N};if(closing().length)pi.state.change(keepKick);draw()}
+async function poll(){if(document.hidden||polling)return;polling=1;await Promise.allSettled([pollPm(),pollScores(),pollKx(),pollBooks()]);polling=0;for(const g of D.games)if(!shutAt(g))W[g.id]={...N};if(closing().length)pi.state.change(keepKick);keepFinals(D.games,P,g=>N.sc[g.id],pi.state);draw()}
 
 // Games whose pick you just removed in My picks. They stay put until you leave, so nothing slides under your finger.
 const kept=new Set;
@@ -418,13 +420,13 @@ const moves=()=>`<p class="key" style="margin-top:16px"><span><i class="p"></i>N
 
 // Review: the week looked back on. An entry is a pick with a frozen number, graded on that number.
 const SORTS=[['goodWon','Good number, won','Better than even at kickoff, and it covered.'],['goodLost','Good number, lost','Better than even at kickoff. Take these again.'],['lucky','Lucky','No better than even at kickoff, and it covered anyway.'],['wrong','Wrong','No better than even at kickoff, and it lost.']];
-const nameNum=x=>`${E(team(x.g,x.p.side).nm)} ${sg(x.p.number)}`;
-function entries(){return D.games.map(g=>{const p=myPick(g);if(!p)return;const s=shutAt(g)&&N.sc[g.id],stage=Rules.stage(p,{started:shutAt(g),final:s?.end});
-if(stage=='missed')return{g,p,stage};if(p.number==null)return;const k=kickOf(g,p);
+const nameNum=x=>`${team(x.g,x.p.side).nm} ${sg(x.p.number)}`;
+function entries(games=D.games,d=P,live=N.sc){return games.map(g=>{const p=readPick(d,g);if(!p)return;const s=shutAt(g)&&(live[g.id]||finalOf(d,g)),stage=Rules.stage(p,{started:shutAt(g),final:s?.end});
+if(stage=='missed')return{g,p,stage};if(p.number==null)return;const k=kickOf(g,p,d);
 return{g,p,stage,s,k,...(s?Rules.grade({side:sideOf(g,p.side),number:p.number},{home:s.h,away:s.a,final:s.end}):{}),...(stage=='graded'?Rules.review(Rules.grade({side:sideOf(g,p.side),number:p.number},{home:s.h,away:s.a,final:true}).state,k?.p):{})}}).filter(Boolean)}
 // How far the result was from what kickoff expected. Ties go to the bigger margin.
 const shock=x=>(x.state=='won'?1-(x.k?.p??.5):x.k?.p??.5)+Math.abs(x.margin)/1e4;
-function ask(L){L=L.filter(x=>x.state!='push');const x=L.find(x=>answer(x.g))||L.sort((a,b)=>shock(b)-shock(a))[0];if(!x)return'';const n=nameNum(x),w=x.state=='won',by=Math.abs(x.margin);
+function ask(L){L=L.filter(x=>x.state!='push');const x=L.find(x=>answer(x.g))||L.sort((a,b)=>shock(b)-shock(a))[0];if(!x)return'';const n=E(nameNum(x)),w=x.state=='won',by=Math.abs(x.margin);
 const q=x.outcome=='goodLost'?`${n} was ${pc(x.k.p)} at kickoff and missed by ${by}. Would you take that number again?`:x.outcome=='lucky'?`${n} was ${pc(x.k.p)} at kickoff and covered by ${by}. What did you see that the market didn't?`:x.outcome=='wrong'?`${n} was ${pc(x.k.p)} at kickoff and missed by ${by}. What would have kept you off it?`:x.outcome=='goodWon'?`${n} was ${pc(x.k.p)} at kickoff and covered by ${by}. What made you take it?`:`${n} ${w?'covered':'missed'} by ${by}. ${w?'What did you get right?':'Would you take that number again?'}`;
 return `<section class="ask" data-d="ask-${x.g.id}"><label for="ans">${q}</label><textarea id="ans" data-answer="${x.g.id}" rows="3" maxlength="500">\n${E(answer(x.g))}</textarea><p class="mu sm">Saves as you type.</p></section>`}
 const answer=g=>typeof P['answer:'+g.id]=='string'?P['answer:'+g.id]:'';
@@ -434,7 +436,7 @@ const res=x.stage=='missed'?'Not marked in':x.stage=='graded'?ENDED[x.state]+(x.
 const fact=[u,s&&`${g.a.ab} ${s.a}, ${g.h.ab} ${s.h}`,x.k?`${pc(x.k.p)} at kickoff`:x.stage=='graded'&&'no kickoff price'].filter(Boolean).join(' · ');
 return `<li data-d="rv-${g.id}">${disc(team(g,p.side))}<div><p><b>${E(team(g,p.side).nm)}${p.number==null?'':' '+sg(p.number)}</b><b class="res">${res}</b></p>${fact?`<p class="mu sm v">${fact}</p>`:''}${p.reason?`<p class="why2">${E(p.reason)}</p>`:''}</div></li>`};
 const group=(id,name,note,L)=>L.length?`<section class="rvs" data-d="rvs-${id}"><h2>${name} <small>${L.length}</small></h2><p class="mu">${note}</p><ul>${L.map(rv).join('')}</ul></section>`:'';
-function review(){const A=entries(),missed=A.filter(x=>x.stage=='missed'),L=A.filter(x=>x.stage!='missed'),done=L.filter(x=>x.stage=='graded'),left=L.length-done.length,judged=done.filter(x=>x.good!=null),good=judged.filter(x=>x.good).length;
+function reviewWeek(){const A=entries(),missed=A.filter(x=>x.stage=='missed'),L=A.filter(x=>x.stage!='missed'),done=L.filter(x=>x.stage=='graded'),left=L.length-done.length,judged=done.filter(x=>x.good!=null),good=judged.filter(x=>x.good).length;
 const r=Rules.record(done.map(x=>({state:x.state,units:x.p.units}))),un=n=>`${n} unit${n==1?'':'s'}`,mw=`${missed.length} pick${missed.length==1?'':'s'}`;
 const miss=group('missed','Missed',"You had a side but it wasn't marked in at kickoff. These don't count as losses.",missed);
 const wait=left?` ${left==1?'1 entry is':left+' entries are'} still to finish.`:'';
@@ -443,6 +445,29 @@ const rec=`You went ${r.won}-${r.lost}${r.push?'-'+r.push:''}${done.some(x=>x.p.
 const read=!judged.length?'With no kickoff prices, there is only the result to go on.':left||judged.length<3?'':most?r.won>r.lost?'Good numbers, and they got home.':r.won<r.lost?'Good numbers, bad bounces. Keep taking these.':'Good numbers, split results. Keep taking these.':r.won>r.lost?"You won without the best of it. Don't count on that every week.":'By kickoff the market was against at least half of these.';
 return `<div class="big1"><b class="wide">${judged.length?`${good} of ${judged.length}`:un(r.units)}</b><p>${judged.length?`${judged.length==1?'number was':'numbers were'} better than even at kickoff. `:'won. '}${judged.length?rec:rec.replace(/ and won.*/,'.')} ${read}${wait}</p></div>
 ${ask([...done])}${SORTS.map(([o,n,t])=>group(o,n,t,done.filter(x=>x.outcome==o))).join('')}${group('push','Push','Landed on the number. The units are used and earn nothing.',done.filter(x=>x.state=='push'))}${group('blind','No kickoff price',"The board wasn't open near kickoff, so only the result counts here.",done.filter(x=>x.good==null&&x.state!='push'))}${group('left','Still to finish','Graded when the game ends.',L.filter(x=>x.stage!='graded'))}${miss}`}
+
+// The season: every week in weeks/index.json from the same season, added up. Earlier weeks load the first time you look.
+let span='week',past=null,pastBad=false;
+const totals=(games,d,live)=>{const L=entries(games,d,live).filter(x=>x.stage=='graded'),J=L.filter(x=>x.good!=null);
+const card=games.filter(g=>g.card).map(g=>{const s=shutAt(g)&&(live[g.id]?.end?live[g.id]:finalOf(d,g)),side=sideOf(g,g.card.s);return{units:g.card.u,state:s?Rules.grade({side,number:Rules.numberFor(side,g.cs)},{home:s.h,away:s.a,final:true}).state:null}});
+return{L,you:L.map(x=>({state:x.state,units:x.p.units})),card,judged:J.length,good:J.filter(x=>x.good).length}};
+async function loadPast(){pastBad=false;try{const L=[];for(const id of WEEKS.filter(i=>i!=WEEK.id)){const w=await file(`weeks/${id}.json`);if(w.season==WEEK.season)L.push({id,w,state:saved(id),d:{}})}
+for(const x of L){x.state.watch(d=>x.d=d);const need=x.w.games.filter(g=>shutAt(g)&&(g.card||x.d['pick:'+g.id])&&!finalOf(x.d,g)),got={};if(!need.length)continue;
+// A score that can't be had leaves its game out of the sums, and the page says how many.
+try{await askScores(need,x.w.markets,got)}catch{}keepFinals(x.w.games,x.d,g=>got[g.id],x.state)}past=L}catch{pastBad=true}draw()}
+const weeksNow=()=>[...past.map(x=>({id:x.id,title:x.w.title,games:x.w.games,d:x.d,live:{}})),{id:WEEK.id,title:WEEK.title,games:D.games,d:P,live:N.sc}].sort((a,b)=>WEEKS.indexOf(a.id)-WEEKS.indexOf(b.id)).map(w=>({...w,t:totals(w.games,w.d,w.live)}));
+const wlp=r=>`${r.won}-${r.lost}${r.push?'-'+r.push:''}`,units1=n=>`${n} unit${n==1?'':'s'}`;
+function season(){if(pastBad)return'<div class="noload" role="alert"><p>The earlier weeks didn\u2019t load. Your picks are still saved.</p><button data-past="1">Try again</button></div>';if(!past)return'<p class="mu" role="status">Loading the season\u2026</p>';
+const W=weeksNow(),all=k=>W.flatMap(w=>w.t[k]),sum=k=>W.reduce((n,w)=>n+w.t[k],0),you=Rules.record(all('you')),board=Rules.record(all('card')),J=sum('judged'),G=sum('good'),n=all('L').length;
+const lost=W.reduce((n,w)=>n+w.games.filter(g=>g.card&&new Date(g.t)<Date.now()-432e5&&!w.live[g.id]?.end&&!finalOf(w.d,g)).length,0);
+return `<div class="big1"><b class="wide">${n?wlp(you):'0-0'}</b><p>${n?`You've won ${units1(you.units)}. ${J?`${G} of ${J} numbers, ${pc(G/J)}, were better than even at kickoff.`:'No kickoff prices yet, so there is no second grade.'}`:'No finished entries yet.'} ${n<30?`${n} graded ${n==1?'entry is':'entries are'} too few to judge. Wait for 30.`:''}</p></div>
+<table class="ssn"><thead><tr><th></th><th>Record</th><th>Units</th><th>Good numbers</th></tr></thead><tbody><tr><th>You</th><td>${wlp(you)}</td><td>${you.units}</td><td>${J?`${G} of ${J}`:'None yet'}</td></tr><tr><th>The board</th><td>${wlp(board)}</td><td>${board.units}</td><td>Not kept</td></tr></tbody></table>
+${lost?`<p class="mu sm">${lost} finished game${lost==1?' has':'s have'} no score, so ${lost==1?"it isn't":"they aren't"} counted.</p>`:''}
+<h2>Week by week</h2><table class="ssn"><thead><tr><th>Week</th><th>You</th><th>Units</th><th>Good numbers</th><th>The board</th></tr></thead><tbody>${W.map(w=>{const y=Rules.record(w.t.you);return `<tr><th>${E(w.title.replace('Week ',''))}</th>${w.t.L.length?`<td>${wlp(y)}</td><td>${y.units}</td><td>${w.t.judged?`${w.t.good} of ${w.t.judged}`:'None'}</td>`:`<td colspan="3" class="mu">No finished entries</td>`}<td>${wlp(Rules.record(w.t.card))}</td></tr>`}).join('')}</tbody></table>
+<div class="noload"><button data-hist="1"${n?'':' disabled'}>Copy the history</button></div>`}
+const history1=()=>weeksNow().map(w=>{const y=Rules.record(w.t.you);return[`${w.title}: ${w.t.L.length?`${wlp(y)}, ${units1(y.units)} won${w.t.judged?`, ${w.t.good} of ${w.t.judged} good numbers`:''}`:'no finished entries'}. The board ${wlp(Rules.record(w.t.card))}.`,
+...w.t.L.map(x=>`  ${nameNum(x)}${x.p.units?', '+units1(x.p.units):''}: ${x.state}${x.state=='push'?'':' by '+Math.abs(x.margin)}, ${x.k?pc(x.k.p)+' at kickoff':'no kickoff price'}${x.p.reason?`. Why: ${x.p.reason}`:''}${w.d['answer:'+x.g.id]?`. Looking back: ${String(w.d['answer:'+x.g.id]).replace(/\s+/g,' ')}`:''}`)].join('\n')}).join('\n\n');
+const review=()=>`<div class="seg spn" role="group" aria-label="Review">${[['week','This week'],['season','Season']].map(s=>`<button data-span="${s[0]}" aria-pressed="${span==s[0]}">${s[1]}</button>`).join('')}</div>${span=='week'?reviewWeek():season()}`;
 
 // Update the page in place, so a price change never moves focus, closes a panel or swallows a tap.
 function morph(a,b){if(a.nodeType!=b.nodeType||a.nodeName!=b.nodeName||key(a)!=key(b))return a.replaceWith(b);
@@ -483,8 +508,12 @@ const homeNumber=(g,p)=>p.number==null?g.cs:Rules.numberFor(sideOf(g,p.side),p.n
 function keepKick(d){for(const g of closing()){const p=readPick(d,g);if(!p)continue;const n=homeNumber(g,p);
 const seen=[fresh(N.pmAt)&&[homeCover(g,X[g.id].c,N.pm,n),N.pmAt],fresh(N.kxAt)&&[kxHome(g,N.kx,n),N.kxAt],n==g.cs&&g.bt&&fresh(g.bt)&&[bookCover(g,g.h.ab),g.bt]].filter(x=>x&&x[0]!=null);
 if(seen.length)d['kick:'+g.id]={number:n,home:+middle(seen.map(x=>x[0])).toFixed(4),at:Math.max(...seen.map(x=>x[1]))}}}
-function kickOf(g,p){const k=P['kick:'+g.id],early=k&&new Date(g.t)-k.at;if(!k||k.number!=homeNumber(g,p)||!(k.home>=0&&k.home<=1)||!(early>=0&&early<=NEAR+9e4))return null;return{p:p.side==g.h.ab?k.home:1-k.home,at:k.at}}
+function kickOf(g,p,d=P){const k=d['kick:'+g.id],early=k&&new Date(g.t)-k.at;if(!k||k.number!=homeNumber(g,p)||!(k.home>=0&&k.home<=1)||!(early>=0&&early<=NEAR+9e4))return null;return{p:p.side==g.h.ab?k.home:1-k.home,at:k.at}}
 const kickLine=g=>{const p=myPick(g),k=p&&kickOf(g,p);return p?`<p class="mu sm" style="margin-top:12px">${k?`${E(team(g,p.side).nm)} ${sg(p.number??Rules.numberFor(sideOf(g,p.side),g.cs))} was ${pc(k.p)} to cover at kickoff, seen at ${at(k.at)}.`:"No kickoff price. The board wasn't open with live prices in the 15 minutes before kickoff."}</p>`:''};
+// final:<game> keeps a finished score, away first, for your picks and the board's card, so a season can be added up after the feed forgets it.
+function keepFinals(games,d,score,state){const L=games.filter(g=>(d['pick:'+g.id]||g.card)&&score(g)?.end).map(g=>['final:'+g.id,[score(g).a,score(g).h]]).filter(([k,v])=>String(d[k])!=String(v));
+if(L.length)state.change(d=>{for(const[k,v]of L)d[k]=v})}
+const finalOf=(d,g)=>{const f=d['final:'+g.id];return Array.isArray(f)&&f.length==2&&f.every(Number.isFinite)?{a:f[0],h:f[1],end:true}:null};
 const picked=()=>D.games.filter(g=>P['pick:'+g.id]);
 function draw(){
 put('#nav',T.filter(t=>t[0]!='nfl'&&t[0]!='cfb'||D.games.some(t[2])).map(t=>`<button data-f="${t[0]}" aria-pressed="${f==t[0]}">${t[1]}${['how','pm','review'].includes(t[0])?'':`<small>${t[0]=='mine'?picked().length:D.games.filter(t[2]).length}</small>`}</button>`).join(''));put('#next',next());put('#feeds',feeds());
@@ -495,10 +524,11 @@ const l=$('#list');if(shown!=f){const open=new Set([...l.querySelectorAll('detai
 $('#nosave').textContent=pi.state.ok?'':"This browser isn't saving your picks. Copy them before you close the page.";
 const m=picked(),o=m.filter(g=>!shutAt(g));$('#slip').hidden=f=='review';$('#txt').className=m.length?'':'none';put('#txt',m.length?`<b>${o.length?o.length==m.length?m.length+' picked':`${o.length} of ${m.length} left to enter`:'Nothing to copy, all started'}</b>`+[...o,...m.filter(shutAt)].map(g=>`<span class="${shutAt(g)?'gone':''}" style="${tone(P['pick:'+g.id])}">${P['pick:'+g.id]} ${line(g,P['pick:'+g.id])}${shutAt(g)?', closed':''}</span>`).join(''):'Tap a team to build your list, then enter it on Splash yourself.');$('#cp').disabled=!o.length}
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
-document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.retry)start();else if(s.f){f=s.f;kept.clear();took=null;draw();b.isConnected||$(`[data-f="${f}"]`).scrollIntoView({inline:'center',block:'nearest'});if($('#nav').getBoundingClientRect().top<=0)scrollTo(0,$('#list').offsetTop-64)}else if(s.by){by2=s.by;draw()}else if(s.open){openGames.has(s.open)?openGames.delete(s.open):openGames.add(s.open);draw()}else if(s.proof){openProof.has(s.proof)?openProof.delete(s.proof):openProof.add(s.proof);draw()}else if(s.jump){openGames.add(s.jump);draw();$('#g'+s.jump).scrollIntoView({behavior:calm.matches?'auto':'smooth'})}else if(s.go){f='all';kept.clear();took=null;openGames.add(s.go);draw();const d=$(`details[data-d="${s.go}-pm"]`);d.open=true;d.closest('article').scrollIntoView();d.querySelector('summary').focus({preventScroll:true})}else if(s.take){const L=openLeans();pi.state.change(d=>{took=L.filter(g=>!d['pick:'+g.id]).map(g=>[g.id,g.card.s]);for(const[i,t]of took)setPick(d,D.games.find(g=>g.id==i),{side:t})});$('[data-undo]')?.focus({preventScroll:true})}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.retry)start();else if(s.span){span=s.span;draw();if(span=='season'&&!past)loadPast()}else if(s.past){pastBad=false;draw();loadPast()}else if(s.hist)toClipboard(history1()).then(ok=>{b.textContent=ok?'Copied':'Copy failed';setTimeout(draw,1500)});else if(s.f){f=s.f;kept.clear();took=null;draw();b.isConnected||$(`[data-f="${f}"]`).scrollIntoView({inline:'center',block:'nearest'});if($('#nav').getBoundingClientRect().top<=0)scrollTo(0,$('#list').offsetTop-64)}else if(s.by){by2=s.by;draw()}else if(s.open){openGames.has(s.open)?openGames.delete(s.open):openGames.add(s.open);draw()}else if(s.proof){openProof.has(s.proof)?openProof.delete(s.proof):openProof.add(s.proof);draw()}else if(s.jump){openGames.add(s.jump);draw();$('#g'+s.jump).scrollIntoView({behavior:calm.matches?'auto':'smooth'})}else if(s.go){f='all';kept.clear();took=null;openGames.add(s.go);draw();const d=$(`details[data-d="${s.go}-pm"]`);d.open=true;d.closest('article').scrollIntoView();d.querySelector('summary').focus({preventScroll:true})}else if(s.take){const L=openLeans();pi.state.change(d=>{took=L.filter(g=>!d['pick:'+g.id]).map(g=>[g.id,g.card.s]);for(const[i,t]of took)setPick(d,D.games.find(g=>g.id==i),{side:t})});$('[data-undo]')?.focus({preventScroll:true})}
 else if(s.undo){const U=took;took=null;pi.state.change(d=>{for(const[i,t]of U)if(d['pick:'+i]==t&&!shutAt(D.games.find(g=>g.id==i)))dropPick(d,D.games.find(g=>g.id==i))});$('[data-take]')?.focus({preventScroll:true})}
 else if(s.g){const g=D.games.find(g=>g.id==s.g);took=null;if(shutAt(g))return draw();if(f=='mine')kept.add(s.g);tapTeam(g,s.s)}};
-$('#cp').onclick=async()=>{draw();const L=picked().filter(g=>!shutAt(g));if(!L.length)return;const t=L.map(g=>`${g.a.nm} at ${g.h.nm}: ${P['pick:'+g.id]} ${line(g,P['pick:'+g.id])}`).join('\n');let ok=0;try{await navigator.clipboard.writeText(t);ok=1}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();ok=document.execCommand('copy');a.remove()}$('#cp').textContent=ok?'Copied':'Copy failed';setTimeout(()=>$('#cp').textContent='Copy picks',1500)};
+async function toClipboard(t){try{await navigator.clipboard.writeText(t);return 1}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}}
+$('#cp').onclick=async()=>{draw();const L=picked().filter(g=>!shutAt(g));if(!L.length)return;const t=L.map(g=>`${g.a.nm} at ${g.h.nm}: ${P['pick:'+g.id]} ${line(g,P['pick:'+g.id])}`).join('\n');const ok=await toClipboard(t);$('#cp').textContent=ok?'Copied':'Copy failed';setTimeout(()=>$('#cp').textContent='Copy picks',1500)};
 $('#st').textContent=`Contest spreads against the sportsbooks, the exchanges and the models.`;
 
 function openWeek(id,w){WEEK={...w,id};D={stamp:w.linesAt,games:w.games};M={stamp:w.polymarketAt,base:w.polymarketBase,g:w.history};X=w.markets;KS=w.kalshi||{};KX_AT=w.kalshiAt;HOME=w.bookTeams;C=w.colors;
@@ -508,7 +538,7 @@ pi.state.watch(s=>{P=s||{};draw()});setInterval(draw,60000);poll();setInterval(p
 // Opens the last week in weeks/index.json. ?week= opens an earlier one.
 const file=async u=>{const r=await fetch(u,{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error(r.status);return r.json()};
 async function start(){put('#list','<p class="mu" role="status">Loading the games\u2026</p>');let id,w;
-try{const {weeks}=await file('weeks/index.json'),ask=new URLSearchParams(location.search).get('week');id=weeks.includes(ask)?ask:weeks.at(-1);w=await file(`weeks/${id}.json`)}
+try{const {weeks}=await file('weeks/index.json'),ask=new URLSearchParams(location.search).get('week');WEEKS=weeks;id=weeks.includes(ask)?ask:weeks.at(-1);w=await file(`weeks/${id}.json`)}
 catch{return put('#list','<div class="noload" role="alert"><p>The games didn\u2019t load. Your picks are still saved in this browser.</p><button data-retry="1">Try again</button></div>')}
 openWeek(id,w)}
 start();

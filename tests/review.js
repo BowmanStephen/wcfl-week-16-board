@@ -12,9 +12,9 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
 
 // `home` is Polymarket's chance that the home side covers, whatever the number. Scores are away first.
 const feeds = { home: .55, up: true, scores: {} };
-async function board(browser, now, save, width = 1280, scheme = 'light') {
+async function board(browser, now, save, width = 1280, scheme = 'light', files = {}, save17) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', colorScheme: scheme });
-  await serve(context);
+  await serve(context, files);
   const json = body => ({ json: body, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
   await context.route('https://clob.polymarket.com/**', route => {
     if (!feeds.up) return route.abort();
@@ -24,11 +24,12 @@ async function board(browser, now, save, width = 1280, scheme = 'light') {
   });
   await context.route('https://gamma-api.polymarket.com/**', route => route.fulfill(json({
     events: new URL(route.request().url()).searchParams.getAll('slug').flatMap(slug => {
-      const i = Object.keys(week.markets).find(i => week.markets[i].s == slug), score = feeds.scores[game[i].a.ab];
+      const i = Object.keys(week.markets).find(i => week.markets[i].s == slug), score = i && feeds.scores[game[i].a.ab];
       return score ? [{ slug, score, period: 'FT', elapsed: '', live: false, ended: true }] : [];
     }),
   })));
   if (save) await context.addInitScript(s => localStorage.getItem('wcfl-week-16') || localStorage.setItem('wcfl-week-16', s), JSON.stringify(save));
+  if (save17) await context.addInitScript(s => localStorage.getItem('wcfl-week-17') || localStorage.setItem('wcfl-week-17', s), JSON.stringify(save17));
   const page = await context.newPage();
   page.on('pageerror', e => ok('no page error', false, e.message));
   await page.clock.install({ time: new Date(now) });
@@ -100,7 +101,7 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     const { page, saved, open } = await board(browser, late, losing, width, scheme);
     await page.click('[data-f=review]');
     const text = await page.innerText('#list'), section = async s => page.locator(`[data-d=rvs-${s}]`).innerText();
-    ok('the big number is how many were better than even', /^5 of 6/.test(text), text.slice(0, 200));
+    ok('the big number is how many were better than even', /^5 of 6/.test(await page.innerText('.big1')), text.slice(0, 200));
     ok('a losing week with good numbers says so', /You went 1-4-1 and won 1 unit\. Good numbers, bad bounces/.test(text), text.slice(0, 300));
     ok('the good losses are together, with reasons', /Panthers.*Titans.*Chiefs/s.test(await section('goodLost')) && /Right side of the 3/.test(await section('goodLost')), await section('goodLost'));
     ok('the push is on its own', /Falcons/.test(await section('push')));
@@ -129,6 +130,61 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
   await says('no kickoff price means no second grade', late, entry('NYJ', n('NYJ'), 2), /2 units\s+won\. You went 1-0\. With no kickoff prices.*wasn't open near kickoff/s, /Lucky|Good number/);
   await says('games still to finish', '2026-12-27T20:00:00Z', { ...entry('NYJ', n('NYJ'), 1), ...kick('NYJ', .53, n('NYJ')), ...entry('KC', n('KC'), 1) }, /1 of 1.*1 entry is still to finish.*Still to finish/s);
   await says('nothing finished yet', '2026-12-27T15:00:00Z', entry('KC', n('KC'), 1), /Nothing has finished yet\. 1 entry is still to finish/);
+
+  // The season, with every sum worked out by hand.
+  // Week 16, you: 1-4-1 (you have the Raiders, not the Titans), 1 unit, 5 of 6 good. The board: Rebels, Gophers, Jets and Titans win, Tar Heels, Panthers and Chiefs lose, Falcons push: 4-3-1, 4 units.
+  // Week 17 is two of the same games played again: you win Panthers -2.5 for 2 units with a good number and lose Chiefs +3.5 with a bad one. So does the board.
+  const again = ['CAR', 'SF'].map(t => ({ ...game[id[t]], id: '17-' + t, t: '2027-01-03T18:00Z' })), both = o => Object.fromEntries(again.map(g => [g.id, o[id[g.a.ab]]]));
+  const week17 = { ...week, title: 'Week 17', games: again, history: both(week.history), kalshi: {}, markets: Object.fromEntries(again.map(g => [g.id, { ...week.markets[id[g.a.ab]], s: g.id }])) };
+  const files = { 'weeks/index.json': JSON.stringify({ weeks: ['16', '17'] }), 'weeks/17.json': JSON.stringify(week17) };
+  const SUMS = [
+    'You | 2-5-1 | 3 | 6 of 8', 'The board | 5-4-1 | 6 | Not kept',
+    '16 | 1-4-1 | 1 | 5 of 6 | 4-3-1', '17 | 1-1 | 2 | 1 of 2 | 1-1',
+  ];
+  const shut = Date.parse('2027-01-03T17:59:30Z');
+  const save17 = {
+    'pick:17-CAR': 'CAR', 'more:17-CAR': { side: 'CAR', units: 2, reason: '', number: -2.5, at: 1 }, 'kick:17-CAR': { number: 2.5, home: .45, at: shut }, 'final:17-CAR': [24, 10],
+    'pick:17-SF': 'KC', 'more:17-SF': { side: 'KC', units: 1, reason: 'Home dog', number: 3.5, at: 1 }, 'kick:17-SF': { number: 3.5, home: .48, at: shut }, 'final:17-SF': [27, 20],
+  };
+  feeds.scores = { SDSU: '25-47', ILL: '24-27', MINN: '20-21', CAR: '20-18', TB: '20-17', NE: '17-24', TEN: '28-21', SF: '27-20', JAX: '40-20' };
+  const season16 = { ...losing, ...entry('LV', numberOf('LV'), 1), ...kick('LV', .56, numberOf('LV')) };
+  for (const width of [390, 1280]) {
+    const { page, saved } = await board(browser, '2027-01-05T12:00:00Z', season16, width, 'light', files, save17);
+    await page.click('[data-f=review]');
+    ok('Review opens on the latest week', /^1 of 2/.test((await page.innerText('.big1'))), await page.innerText('.big1'));
+    await page.click('[data-span=season]');
+    await page.waitForSelector('.ssn');
+    const rows = (await page.$$eval('.ssn tbody tr', rows => rows.map(r => [...r.children].map(c => c.innerText).join(' | '))));
+    ok('two weeks add up', JSON.stringify(rows) == JSON.stringify(SUMS), rows);
+    ok('a small sample is called one', /8 graded entries are too few to judge/.test(await page.innerText('.big1')), await page.innerText('.big1'));
+    ok('no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    ok('the finals are kept for next time', String((await saved())['final:' + id.CAR]) == '20,18', await saved());
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t } } }) });
+    await page.click('[data-hist]');
+    await page.waitForFunction(() => window.copied);
+    const text = await page.evaluate(() => copied);
+    ok('the history copies out as text', /^Week 16: .*\n/.test(text) && /\n\nWeek 17: 1-1, 2 units won, 1 of 2 good numbers\. The board 1-1\.\n  Panthers -2\.5, 2 units: won by 11\.5, 55\.0% at kickoff\n  Chiefs \+3\.5, 1 unit: lost by 3\.5, 48\.0% at kickoff\. Why: Home dog$/.test(text), text);
+    await page.evaluate(() => scrollTo(0, 0));
+    if (shots) await page.screenshot({ path: `${shots}/season-${width}.png`, fullPage: true });
+    await page.context().close();
+  }
+  {
+    const { page } = await board(browser, '2027-01-05T12:00:00Z', {}, 390, 'light', files);
+    files['weeks/16.json'] = null;
+    await page.click('[data-f=review]'); await page.click('[data-span=season]');
+    await page.waitForSelector('[data-past]');
+    delete files['weeks/16.json'];
+    await page.click('[data-past]');
+    await page.waitForSelector('.ssn');
+    ok('earlier weeks that fail to load can be tried again', /No finished entries/.test(await page.innerText('#list')));
+    await page.context().close();
+  }
+  {
+    const { page } = await board(browser, late, losing);
+    await page.click('[data-f=review]'); await page.click('[data-span=season]'); await page.waitForSelector('.ssn');
+    ok('the first week is a season of one', await page.locator('.ssn').last().locator('tbody tr').count() == 1);
+    await page.context().close();
+  }
 
   await browser.close();
   console.log(failed ? failed + ' failed' : 'All right');

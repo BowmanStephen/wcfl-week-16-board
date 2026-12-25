@@ -7,7 +7,7 @@ test('there is a week to open', () => assert.ok(weeks.length));
 
 for (const id of weeks) test(`week ${id} is complete`, () => {
   const w = require(`../weeks/${id}.json`);
-  assert.ok(w.title && w.splashAt && w.polymarketBase > 0);
+  assert.ok(w.title && w.season && w.splashAt && w.polymarketBase > 0);
   for (const t of [w.linesAt, w.polymarketAt]) assert.ok(Date.parse(t));
   if (Object.values(w.markets).some(m => m.k)) assert.ok(Date.parse(w.kalshiAt));
   assert.equal(new Set(w.games.map(g => g.id)).size, w.games.length);
