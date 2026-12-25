@@ -94,8 +94,13 @@ async function run(browser, moment, size, board) {
   });
   await page.clock.install({ time: new Date(moment.at) });
   await page.clock.pauseAt(new Date(moment.at));
-  const picks = Object.entries(moment.picks || {}).map(([game, team]) => ['pick:' + board.D.games.find(g => g.a.ab + '@' + g.h.ab == game).id, team]);
-  if (picks.length) await page.addInitScript(p => localStorage.setItem('wcfl-week-16', JSON.stringify(p)), Object.fromEntries(picks));
+  const saved = {};
+  for (const [match, pick] of Object.entries(moment.picks || {})) {
+    const g = board.D.games.find(g => g.a.ab + '@' + g.h.ab == match), [side, units] = [pick].flat();
+    saved['pick:' + g.id] = side;
+    if (units) saved['more:' + g.id] = { side, units, reason: '', number: side == g.h.ab ? g.cs : -g.cs, at: new Date(g.t) - 60000 };
+  }
+  if (moment.picks) await page.addInitScript(s => localStorage.setItem('wcfl-week-16', JSON.stringify(s)), saved);
   await page.goto(HOST + '/');
   await settled(page);
   if (moment.cut) {
@@ -117,12 +122,14 @@ async function check(page, { expect }, problems) {
   const seen = await page.evaluate(() => ({
     record: document.querySelector('.tally')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
     feeds: document.querySelector('#feeds').innerText,
-    tiles: Object.fromEntries([...document.querySelectorAll('.unit')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
+    alerts: [...document.querySelectorAll('.al')].map(a => a.innerText).join(' '),
+    tiles: Object.fromEntries([...document.querySelectorAll('.unit, .li')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
   }));
   const says = (what, text, want) => text?.includes(want) || problems.push(`${what} should say "${want}" but says "${(text ?? 'nothing').replace(/\s+/g, ' ')}"`);
   // The record has to start with these words, so a second record in front of it is caught too.
   if (!(seen.record + ',').startsWith(expect.record + ',')) problems.push(`record should be "${expect.record}" but is "${seen.record}"`);
   for (const f of expect.feeds) says('feeds', seen.feeds, f);
+  for (const a of expect.alerts || []) says('alerts', seen.alerts, a);
   for (const [team, want] of Object.entries(expect.tiles)) says(team + ' tile', seen.tiles[team], want);
 }
 
@@ -137,12 +144,16 @@ async function check(page, { expect }, problems) {
     await first.page.goto(HOST + '/');
     const board = await first.page.evaluate(() => ({ D, X, HOME, BOOKS }));
     await first.context.close();
-    for (const moment of moments) for (const size of WIDTHS) {
-      const problems = await run(browser, moment, size, board);
-      console.log(`${problems.length ? 'FAIL' : 'ok  '} ${moment.name} at ${size[0]}`);
-      for (const p of new Set(problems)) console.log('     ' + p);
-      failed += problems.length > 0;
-    }
+    // Three views at a time. Each has its own browser context and clock, so they can't affect each other.
+    const views = moments.flatMap(moment => WIDTHS.map(size => [moment, size]));
+    const work = async () => {
+      for (let v; (v = views.shift());) {
+        const [moment, size] = v, problems = await run(browser, moment, size, board);
+        console.log([`${problems.length ? 'FAIL' : 'ok  '} ${moment.name} at ${size[0]}`, ...new Set(problems)].join('\n     '));
+        failed += problems.length > 0;
+      }
+    };
+    await Promise.all([work(), work(), work()]);
   } finally { await browser.close() }
   console.log(failed ? `${failed} of ${moments.length * WIDTHS.length} views are wrong` : `All ${moments.length * WIDTHS.length} views are right. Screenshots are in tests/practice/shots`);
   process.exitCode = failed ? 1 : 0;
