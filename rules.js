@@ -1,6 +1,37 @@
 // The contest's scoring rules, with nothing about the page in them. index.html and the tests both load this file.
 // They follow the league's 2026 rules: a win earns its units, and a loss, a push or a voided game earns 0.
 const Rules = {
+  // A pick is worth 1, 2 (a lock), 3 (a mortal lock) or 5 (a super mortal lock, once a season).
+  SIZES: [1, 2, 3, 5],
+  // The only ways to spend ten units.
+  MIXES: [[2, 2, 1, 1, 1, 1, 1, 1], [3, 2, 1, 1, 1, 1, 1], [5, 1, 1, 1, 1, 1]],
+
+  // Where a pick is in its week. `pick` is null, or {number}, which is null until the pick is in on Splash.
+  stage(pick, { started, final, off }) {
+    if (!pick) return started ? 'none' : 'lean';
+    if (pick.number == null) return started ? 'missed' : 'pick';
+    return off || final ? 'graded' : started ? 'live' : 'in';
+  },
+
+  // What a set of sizes adds up to. `open` is how many games could still be added, and `superUsed` means the 5 is gone.
+  //   empty, under   can still become a legal card. `needs` lists the sizes that would finish it.
+  //   complete       a legal card
+  //   over           more than ten
+  //   mix            no legal card contains these sizes
+  //   short          a legal card would fit, but there aren't enough open games to finish one
+  card(sizes, open = Infinity, superUsed = false) {
+    const used = sizes.reduce((a, b) => a + b, 0);
+    if (used > 10) return { state: 'over', used, over: used - 10 };
+    const needs = Rules.MIXES.filter(m => !(superUsed && m[0] == 5)).map(m => {
+      const rest = [...m];
+      return sizes.every(s => rest.includes(s) && rest.splice(rest.indexOf(s), 1)) ? rest : null;
+    }).filter(Boolean);
+    if (needs.some(n => !n.length)) return { state: 'complete', used };
+    if (!needs.length) return { state: 'mix', used };
+    const reachable = needs.filter(n => n.length <= open);
+    return { state: reachable.length ? (sizes.length ? 'under' : 'empty') : 'short', used, left: 10 - used, needs: reachable.length ? reachable : needs };
+  },
+
   // The contest number for one side, given the home team's.
   numberFor: (side, homeNumber) => (side == 'home' ? homeNumber : -homeNumber),
 

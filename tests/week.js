@@ -3,10 +3,9 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const { HOST, serve } = require('./serve.js');
 
 const root = path.join(__dirname, '..');
-const HOST = 'http://week.test';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
 const NOW = new Date('2026-12-25T05:00:00Z');
 const week16 = JSON.parse(fs.readFileSync(path.join(root, 'weeks/16.json')));
 
@@ -26,13 +25,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   const browser = await chromium.launch();
   async function board(files, width = 1280) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
-    await context.route('**/*', route => {
-      const url = new URL(route.request().url()), name = url.pathname.slice(1) || 'index.html';
-      if (url.origin != HOST) return route.abort();
-      if (name in files) return files[name] == null ? route.abort() : route.fulfill({ body: files[name], contentType: TYPES[path.extname(name)] });
-      const file = path.join(root, name);
-      return fs.existsSync(file) ? route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(name)] }) : route.fulfill({ status: 404 });
-    });
+    await serve(context, files);
     const page = await context.newPage();
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: NOW });
