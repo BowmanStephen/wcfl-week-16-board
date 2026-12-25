@@ -29,7 +29,7 @@ The words this board uses. A word is added here once it's settled. What each one
 - Mortal lock: 3-2 and five 1s, 7 games
 - Super mortal lock: a 5 and five 1s, 6 games
 
-Nine units isn't a legal card, and neither is ten in any other mix.
+Nine units isn't a legal card, and neither is ten in any other mix. The board won't let you add a size that no legal card has room for, so a card never goes over ten.
 
 ## Results
 

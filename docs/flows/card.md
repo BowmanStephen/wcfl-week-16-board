@@ -16,7 +16,7 @@ What can happen to one pick, and what the card says about all of them. The words
 ## Events
 
 - **Take a side.** Before kickoff only. Changing sides keeps the size and drops the reason and the number.
-- **Size it.** 1, 2, 3 or 5 units.
+- **Size it.** 1, 2, 3 or 5 units. A size that no legal card has room for can't be chosen, so shrink or drop another pick first.
 - **Mark it in.** Freezes Splash's number at that moment.
 - **Splash moves.** A pick follows. A pick that's in doesn't.
 - **Take it back out.** Before kickoff only. The number follows Splash again.
@@ -32,12 +32,8 @@ What can happen to one pick, and what the card says about all of them. The words
 | Empty | No sizes yet, and enough open games to finish |
 | Under ten | Can still become a legal card |
 | Complete | One of the three legal mixes |
-| Over ten | More than ten units |
-| Wrong mix | No legal mix contains these sizes, even if they add up to ten |
+| Over ten | Can't be reached by choosing sizes. Only a damaged or older save could hold it |
+| Wrong mix | Can't be reached by choosing sizes either |
 | Too few games left | A legal mix would fit, but there aren't enough open games |
 
 A missed pick never went in, so its units are free to use on a game that's still open.
-
-## Still open
-
-- Whether the board blocks an eleventh unit or allows it and says "1 over".
