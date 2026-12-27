@@ -49,6 +49,16 @@ const TESTS = {
     await b.pass(1000); await b.go('watch'); await b.go('card'); ok('Undo goes once you leave the page', !await b.page.locator('[data-x=back]').count()); await b.close();
   },
 
+  async 'a second tap after Add a pick'(browser) {
+    const b = await open(browser, { now: THURSDAY, save: card }), add = await b.page.locator('[data-f=all]').boundingBox(), x = add.x + 20, y = add.y + 10;
+    const picks = async () => Object.keys(await b.saved()).filter(k => k.startsWith('pick:')).length;
+    await b.page.mouse.click(x, y);
+    // Put a side exactly under the finger, and tap again after the usual wait is over. A redraw moves it away, so do it each time.
+    const under = () => b.page.evaluate(([x, y]) => { const e = [...document.querySelectorAll('.side:enabled')].find(e => !myPick(byId(e.dataset.g))); Object.assign(e.style, { position: 'fixed', left: x - 30 + 'px', top: y - 30 + 'px', zIndex: 99 }) }, [x, y]);
+    await b.page.clock.runFor(900); await under(); await b.page.mouse.click(x, y); ok('picks nothing, however slow the phone', await picks() == 4, await picks());
+    await b.page.clock.runFor(1500); await under(); await b.page.mouse.click(x, y); ok('and the same spot works again soon after', await picks() == 5, await picks()); await b.close();
+  },
+
   async 'kickoff'(browser) {
     const b = await open(browser, { now: '2026-12-27T17:59:30Z', save: card });
     await edit(b, 'CAR'); await b.page.locator(`${line('CAR')} [data-u="1"]`).focus(); await b.pass(60e3);
