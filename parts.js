@@ -5,16 +5,19 @@ const Parts = {
   count: n => n + (n == 1 ? ' unit' : ' units'),
 
   // One side of one game in its team's color. `tone` is the color style and `logo` is markup, both from the page.
+  /** @param {{name?: string, number?: string, note?: string, units?: number, tone?: string, logo?: string}} [side] */
   tile: ({ name, number, note, units, tone = '', logo = '' } = {}) =>
     `<div class="pt${name ? '' : ' none'}" style="${tone}">${logo}<p><b>${name ? Parts.esc(name) : 'No pick yet'}</b><small>${Parts.esc(note ?? (name ? '' : 'Take a side and it shows here.'))}</small></p><span class="wide">${Parts.esc(number ?? '')}</span>${units ? `<span class="u">${Parts.count(units)}</span>` : ''}</div>`,
 
   // How far your number is from another one, in points. More than 0 is better for you. The bar is full at six points.
+  /** @param {{label?: string, points?: number}} [from] */
   gap({ label = 'Market', points } = {}) {
     const x = Number.isFinite(points) ? points : 0, flat = Math.abs(x) < .05, width = Math.min(6, Math.abs(x)) / 6 * 50;
     return `<div class="lane"><span>${label}</span><div class="tr" aria-hidden="true">${flat ? '' : `<i class="${x > 0 ? 'up' : 'dn'}" style="${x > 0 ? 'left' : 'right'}:50%;width:${width}%"></i>`}</div><span>${points == null ? 'no line' : flat ? 'even' : Math.abs(x).toFixed(1) + (x > 0 ? ' better' : ' worse')}</span></div>`;
   },
 
   // A chance from one source, and when it's from. No age means it's live.
+  /** @param {{chance?: number, source?: string, age?: string}} [from] */
   price: ({ chance, source = 'Sportsbooks', age } = {}) =>
     `<p><span class="wide v">${chance == null ? '–' : (chance * 100).toFixed(1) + '%'}</span>${Parts.esc(source)}${chance == null ? '<small>No price yet</small>' : age ? `<small>${Parts.esc(age)}</small>` : ''}</p>`,
 
@@ -26,6 +29,7 @@ const Parts = {
   },
 
   // A countdown to a kickoff.
+  /** @param {{says?: string, minutes?: number}} [when] */
   kickoff({ says = 'Next kickoff in', minutes } = {}) {
     if (minutes == null) return '<span class="mu">Every game has closed.</span>';
     const d = Math.floor(minutes / 1440), h = Math.floor(minutes % 1440 / 60);

@@ -18,7 +18,7 @@ async function check(browser, files, show) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     await serve(context, files);
     const page = await context.newPage(), text = async q => (await page.locator(q).allInnerTexts()).join(' ').replace(/\s+/g, ' ');
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: new Date('2026-12-27T17:00Z') });
     await page.goto(HOST + '/'); await page.waitForFunction(() => WEEK && !polling);

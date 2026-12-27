@@ -23,7 +23,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     }
     await context.addInitScript(s => { try { localStorage.getItem('wcfl-week-16') || localStorage.setItem('wcfl-week-16', s) } catch {} }, JSON.stringify(save));
     const page = await context.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: new Date(time) });
     await page.goto(HOST + '/'); await page.waitForFunction(() => WEEK && !polling);

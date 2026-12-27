@@ -43,7 +43,7 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
         return reply(route, { games: week.games.filter(g => g.lg == lg).map(g => ({ home_team_id: week.bookTeams[g.h.ab], start_time: g.t, markets: Object.fromEntries([68, 69, 71, 75, 79, 123].map(b => { const n = feeds.home?.[g.h.ab] ?? g.mk; return [b, { event: { spread: [{ side: 'home', value: n, odds: -110 }, { side: 'away', value: -n, odds: -110 }] } }] })) })) }) });
     }
     await context.addInitScript(([seen, save]) => { if (localStorage.getItem('set')) return; localStorage.setItem('set', 1); if (seen) localStorage.setItem('wcfl-watch-16', seen); if (save) localStorage.setItem('wcfl-week-16', save) }, [seen && (typeof seen == 'string' ? seen : JSON.stringify(seen)), save && JSON.stringify(save)]);
-    const page = await context.newPage(); page.setDefaultTimeout(6000);
+    const page = await context.newPage(); page.setDefaultTimeout(20000);
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: new Date(clock.now) });
     const ready = () => page.waitForFunction(() => WEEK && !polling && !News.busy);

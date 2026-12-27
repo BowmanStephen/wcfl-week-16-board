@@ -21,6 +21,7 @@ const Rules = {
   numberOf: (pick, splash) => pick?.number ?? splash,
 
   // Where a pick is in its week. `pick` is null, or {number}, which is null until the pick is in on Splash.
+  /** @param {{number: number|null}|null} pick @param {{started: boolean, final: boolean, off?: boolean}} game */
   stage(pick, { started, final, off }) {
     if (!pick) return started ? 'none' : 'lean';
     if (pick.number == null) return started ? 'missed' : 'pick';

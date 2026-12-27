@@ -5,8 +5,8 @@ const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/';
 const LEAGUE = { NFL: 'nfl', CFB: 'college-football' };
 const DAY = 864e5, HOUR = 36e5;
 // The card is your picks and the board's leans. Everything else on the slate comes after it.
-const carded = g => !!(myPick(g) || g.card);
-const upcoming = () => D.games.filter(g => !shutAt(g)).sort((a, b) => new Date(a.t) - new Date(b.t));
+const carded = g => +!!(myPick(g) || g.card);
+const upcoming = () => D.games.filter(g => !shutAt(g)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
 
 // News. Each item is {id, at, team, game, kind, text, href}, and the same story asked for twice is kept once.
 const News = { items: new Map(), at: 0, bad: false, due: {}, team: {}, busy: false };
@@ -50,7 +50,7 @@ async function pollNews() {
   const run = async jobs => {
     const now = Date.now(), L = jobs.filter(([k]) => !(News.due[k] > now));
     await Promise.all([0, 1, 2, 3].map(async () => {
-      for (let j; j = L.shift();) {
+      for (let j; (j = L.shift());) {
         const [k, every, url, use] = j;
         try { const r = await get(url); use(r); News.due[k] = now + every; if (k[0] != 'h') seen.ok++ }
         catch { News.due[k] = now + 6e4; if (k[0] != 'h') seen.bad++ }
@@ -90,7 +90,7 @@ function look() {
   if (Seen.last && Date.now() - Seen.last.at > HOUR / 2) Seen.base = Seen.last;
   // A feed that's down keeps its old figure, so it can't look like a move when it comes back.
   Seen.last = { at: Date.now(), g: Object.fromEntries(now.map(([g, l, w]) => { const was = Seen.last?.g[g.id] || []; return [g.id, [l ?? was[0] ?? null, w ?? was[1] ?? null]] })) };
-  try { localStorage.setItem(seenKey(), JSON.stringify({ base: Seen.base, last: Seen.last })) } catch {}
+  try { localStorage.setItem(seenKey(), JSON.stringify({ base: Seen.base, last: Seen.last })) } catch {} // eslint-disable-line no-restricted-syntax -- only the count of moves since your last look is lost
 }
 // Lines that moved half a point and win chances that moved two points since you last looked, the card first.
 function moved2() {
@@ -140,7 +140,8 @@ function newsPanel() {
     : News.bad ? '' : `<p class="mu">${News.at && !News.busy ? 'No news on these games in the last four days.' : 'Getting the news…'}</p>`;
   return `<section class="nws" data-d="nws"><h2>News</h2><div class="seg" role="group" aria-label="News for">${[['card', 'On the card'], ['all', 'Every game']].map(s => `<button data-news="${s[0]}" aria-pressed="${newsFor == s[0]}">${s[1]}</button>`).join('')}</div>${News.bad ? `<p class="mu" role="status">ESPN isn't answering. This keeps trying.</p>` : ''}${body}<p class="mu sm">${newsAge()} College games get stories but no injury report.</p></section>`;
 }
-function newsTap(v) { if (v == 'more') newsAll = true; else { newsFor = v; newsAll = false } draw() }
+function newsTap(v) { const had = document.querySelectorAll('.nws li').length; if (v == 'more') newsAll = true; else { newsFor = v; newsAll = false } draw();
+  if (v == 'more') document.querySelectorAll('.nws li')[had]?.querySelector('a,button')?.focus({ preventScroll: true }) } // the first story you hadn't seen
 // The newest items inside an open game.
 const gameNews = g => { const L = newsOn(g).slice(0, 6); return L.length ? `<div class="nws in1" data-d="${g.id}-news"><h3>Latest news</h3><ul>${L.map(newsLine).join('')}</ul></div>` : '' };
 
