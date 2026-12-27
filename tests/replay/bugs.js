@@ -51,4 +51,6 @@ module.exports = [
   { bug: 'A reason typed in another tab is overwritten', before: '3ccd884', fixed: '3f4ed94', rule: 'saved picks are never lost, and never run', finds: /another tab/i },
   { bug: 'A gray size answers off screen on a phone', before: '3ccd884', fixed: '3f4ed94', rule: 'a press does one thing, to the pick it names', finds: /grayed button/i },
   { bug: 'The Splash number doesn\'t say how old it is', before: '3ccd884', fixed: '3f4ed94', rule: 'every price says how old it is', finds: /lock in/i },
+  { bug: 'Undoing a link loses a pick from another tab', before: '76996aa', fixed: '3d5c263', rule: 'saved picks are never lost, and never run', finds: /Undoing a link/i },
+  { bug: 'An old Undo goes past ten after a link', before: '76996aa', fixed: '3d5c263', rule: 'saved picks are never lost, and never run', finds: /past ten units/i },
 ];
