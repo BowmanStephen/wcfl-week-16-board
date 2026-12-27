@@ -1,7 +1,7 @@
 // Kickoff prices and the Review page, with made-up prices, scores and entries.
 // Run: node tests/review.js            add a folder to save screenshots there
 const { chromium } = require('playwright');
-const { HOST, serve, go } = require('./serve.js');
+const { HOST, serve, go, settle } = require('./serve.js');
 const week = require('../weeks/16.json');
 
 const shots = process.argv[2];
@@ -95,7 +95,6 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     ...entry('TEN', n('TEN'), 1), ...kick('TEN', .56, n('TEN')),
     ...entry('KC', n('KC'), 2, 'Number moved a full point my way'), ...kick('KC', .548, n('KC')),
     ...entry('DAL', n('DAL'), 1), ...kick('DAL', .47, n('DAL')),
-    ['pick:' + id.LAC]: 'LAC',
   };
   for (const width of [390, 1280]) for (const scheme of ['light', 'dark']) {
     const { page, saved, open } = await board(browser, late, losing, width, scheme);
@@ -105,7 +104,6 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     ok('a losing week with good numbers says so', /You went 1-4-1 and won 1 unit\. Good numbers, bad bounces/.test(text), text.slice(0, 300));
     ok('the good losses are together, with reasons', /Panthers.*Titans.*Chiefs/s.test(await section('goodLost')) && /Right side of the 3/.test(await section('goodLost')), await section('goodLost'));
     ok('the push is on its own', /Falcons/.test(await section('push')));
-    ok('the missed pick is apart from the losses', /Chargers/.test(await section('missed')) && !/Chargers/.test(await section('goodLost')));
     ok('it asks about the most surprising one', /Titans.*56\.0% at kickoff and missed by/.test(await page.innerText('.ask')), await page.innerText('.ask'));
     ok('no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (shots) await page.screenshot({ path: `${shots}/review-${width}-${scheme}.png`, fullPage: true });
@@ -125,11 +123,10 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     ok(name, want.test(text) && !not?.test(text), text);
     await page.context().close();
   };
-  await says('no entries', late, {}, /No entries this week/);
-  await says('every pick missed', late, { ['pick:' + id.CAR]: 'CAR', ['pick:' + id.TEN]: 'TEN' }, /Nothing went in this week\. All 2 picks/, /Wrong|lost/);
+  await says('no picks', late, {}, /No picks this week/);
   await says('no kickoff price means no second grade', late, entry('NYJ', n('NYJ'), 2), /2 units\s+won\. You went 1-0\. With no kickoff prices.*wasn't open near kickoff/s, /Lucky|Good number/);
-  await says('games still to finish', '2026-12-27T20:00:00Z', { ...entry('NYJ', n('NYJ'), 1), ...kick('NYJ', .53, n('NYJ')), ...entry('KC', n('KC'), 1) }, /1 of 1.*1 entry is still to finish.*Still to finish/s);
-  await says('nothing finished yet', '2026-12-27T15:00:00Z', entry('KC', n('KC'), 1), /Nothing has finished yet\. 1 entry is still to finish/);
+  await says('games still to finish', '2026-12-27T20:00:00Z', { ...entry('NYJ', n('NYJ'), 1), ...kick('NYJ', .53, n('NYJ')), ...entry('KC', n('KC'), 1) }, /1 of 1.*1 pick is still to finish.*Still to finish/s);
+  await says('nothing finished yet', '2026-12-27T15:00:00Z', entry('KC', n('KC'), 1), /Nothing has finished yet\. 1 pick is still to finish/);
 
   // The season, with every sum worked out by hand.
   // Week 16, you: 1-4-1 (you have the Raiders, not the Titans), 1 unit, 5 of 6 good. The board: Rebels, Gophers, Jets and Titans win, Tar Heels, Panthers and Chiefs lose, Falcons push: 4-3-1, 4 units.
@@ -151,12 +148,13 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
   for (const width of [390, 1280]) {
     const { page, saved } = await board(browser, '2027-01-05T12:00:00Z', season16, width, 'light', files, save17);
     await go(page, 'review');
+    await go(page, 'card'); ok('My picks opens Review once a pick is settled', await page.locator('[data-look=week]').count() == 1); await page.click('[data-look=week]');
     ok('Review opens on the latest week', /^1 of 2/.test((await page.innerText('.big1'))), await page.innerText('.big1'));
-    await page.click('[data-span=season]');
+    await settle(page); await page.click('[data-span=season]');
     await page.waitForSelector('.ssn');
     const rows = (await page.$$eval('.ssn tbody tr', rows => rows.map(r => [...r.children].map(c => c.innerText).join(' | '))));
     ok('two weeks add up', JSON.stringify(rows) == JSON.stringify(SUMS), rows);
-    ok('a small sample is called one', /8 graded entries are too few to judge/.test(await page.innerText('.big1')), await page.innerText('.big1'));
+    ok('a small sample is called one', /8 graded picks are too few to judge/.test(await page.innerText('.big1')), await page.innerText('.big1'));
     ok('no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     ok('the finals are kept for next time', String((await saved())['final:' + id.CAR]) == '20,18', await saved());
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t } } }) });
@@ -171,12 +169,12 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
   {
     const { page } = await board(browser, '2027-01-05T12:00:00Z', {}, 390, 'light', files);
     files['weeks/16.json'] = null;
-    await go(page, 'review'); await page.click('[data-span=season]');
+    await page.click('[data-look=season]'); // nothing settled this week, so My picks goes straight to the season
     await page.waitForSelector('[data-past]');
     delete files['weeks/16.json'];
-    await page.click('[data-past]');
+    await settle(page); await page.click('[data-past]');
     await page.waitForSelector('.ssn');
-    ok('earlier weeks that fail to load can be tried again', /No finished entries/.test(await page.innerText('#list')));
+    ok('earlier weeks that fail to load can be tried again', /No finished picks/.test(await page.innerText('#list')), await page.innerText('#list'));
     await page.context().close();
   }
   {

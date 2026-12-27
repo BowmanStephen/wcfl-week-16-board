@@ -16,4 +16,14 @@ A name is used for good: picks are saved in the browser as `wcfl-week-<name>`. N
 | `bookTeams` | The odds feed's id for each home team |
 | `colors` | Two colors for every team |
 
+## A game that's canceled or moved
+
+Edit its line in `games`, and refresh the board.
+
+- **Canceled:** add `"off": "canceled"`.
+- **Moved outside the contest's week:** add `"off": "postponed"`.
+- **Moved inside the week:** change `t` to the new kickoff, and leave `off` out. Picks stay as they are.
+
+With `off` set, the game closes right away and everything on it is void: no win or loss, and a pick's units stay used. The board's lean on it isn't counted either. The board can't spot a canceled game by itself.
+
 `npm test` checks that every listed week is complete.

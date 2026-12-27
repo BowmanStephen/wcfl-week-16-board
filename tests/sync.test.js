@@ -29,6 +29,7 @@ test('the later of two kickoff prices is kept', () => {
   const early = { home: .5, at: 100 }, late = { home: .6, at: 200 };
   assert.deepEqual(merge({}, week({ 'kick:1': early }), week({ 'kick:1': late })), week({ 'kick:1': late }));
   assert.deepEqual(merge({}, week({ 'kick:1': late }), week({ 'kick:1': early })), week({ 'kick:1': late }));
+  assert.deepEqual(merge({}, week({ 'lean:1': early }), week({ 'lean:1': late })), week({ 'lean:1': late }));
 });
 
 // The file, held in memory, with a new etag for every save.

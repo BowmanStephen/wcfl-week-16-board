@@ -97,8 +97,7 @@ async function start(browser, moment, size, board) {
   // Start a little early, because the clock runs until it is stopped at the moment itself.
   await page.clock.install({ time: new Date(new Date(moment.at) - 5000) });
   await page.clock.pauseAt(new Date(moment.at));
-  const picks = Object.entries(moment.picks || {}).map(([game, team]) => ['pick:' + board.D.games.find(g => g.a.ab + '@' + g.h.ab == game).id, team]);
-  // `entries` are picks you marked as in: the team, your number and its units.
+  const picks = []; // `entries` are your picks: the team, your number and its units
   for (const [game, [team, number, units]] of Object.entries(moment.entries || {})) {
     const id = board.D.games.find(g => g.a.ab + '@' + g.h.ab == game).id;
     picks.push(['pick:' + id, team], ['more:' + id, { side: team, units, reason: '', number, at: 1 }]);
@@ -107,8 +106,8 @@ async function start(browser, moment, size, board) {
   await page.goto(HOST + '/');
   await settled(page);
   const opens = await page.evaluate(() => f);
-  if (opens != (moment.opens || 'watch')) problems.push(`the board should open on ${moment.opens || 'watch'} but opened on ${opens}`);
-  await go(page, moment.view || 'card');
+  if (opens != 'card') problems.push(`the board should open on My picks but opened on ${opens}`);
+  await go(page, moment.view || 'lean');
   // The board asks again every ten seconds. Go a step at a time so each round finishes before the next.
   const step = async () => { state.elapsed += 10000; await page.clock.runFor(10000); await settled(page) };
   return { state, step, context, page, problems };
@@ -127,6 +126,14 @@ async function run(browser, moment, size, board) {
   await page.waitForFunction(() => !document.querySelector('.disc img'), null, { polling: 50 });
   await check(page, moment, problems);
   await page.screenshot({ path: path.join(out, `${moment.name}-${size[0]}.png`), fullPage: true, animations: 'disabled' });
+  if (moment.expect.units != null) {
+    await go(page, 'card');
+    const seen = await page.evaluate(() => [document.querySelector('.sum')?.innerText.replace(/\s+/g, ' ').trim(), Object.fromEntries([...document.querySelectorAll('.li')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText.replace(/\s+/g, ' ')]))]);
+    if (seen[0] != moment.expect.units) problems.push(`your units should read "${moment.expect.units}" but read "${seen[0]}"`);
+    if (Object.keys(seen[1]).length != Object.keys(moment.entries).length) problems.push(`My picks should list ${Object.keys(moment.entries)} but lists ${Object.keys(seen[1])}`);
+    for (const [team, want] of Object.entries(moment.expect.mine)) if (!seen[1][team]?.includes(want)) problems.push(`your ${team} pick should say "${want}" but says "${seen[1][team]}"`);
+    await page.screenshot({ path: path.join(out, `${moment.name}-mine-${size[0]}.png`), fullPage: true, animations: 'disabled' });
+  }
   await context.close();
   return problems;
 }
@@ -164,23 +171,18 @@ async function ending(browser, board) {
 
 async function check(page, { expect }, problems) {
   const seen = await page.evaluate(() => ({
-    record: document.querySelector('.tally:not(.stakes)')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+    record: /So far the board is (\S+)\./.exec(document.querySelector('#list').innerText)?.[1] ?? '',
     feeds: document.querySelector('#feeds').innerText,
-    stakes: document.querySelector('.stakes')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
-    yours: [...document.querySelectorAll('#list h2')].filter(h => h.innerText == 'Your live picks').flatMap(h => { const l = []; for (let a = h.nextElementSibling; a?.matches('article'); a = a.nextElementSibling) l.push(a.querySelector('.rt').innerText.replace(/\s+/g, ' ').trim()); return l }),
+    yours: [...document.querySelectorAll('#list h2')].filter(h => h.innerText == 'Your picks, playing now').flatMap(h => { const l = []; for (let a = h.nextElementSibling; a?.matches('article'); a = a.nextElementSibling) l.push([a.querySelector('.rt'), a.querySelector('.disc'), a.querySelector('.mk')].map(e => e.innerText || e.dataset.ab).join(' ').replace(/\s+/g, ' ').trim()); return l }),
     lists: [...document.querySelectorAll('#list h2, #list article')].reduce((l, e) => (e.matches('h2') ? l.push([e.innerText, 0]) : l.at(-1)[1]++, l), []),
-    alerts: [...document.querySelectorAll('.al, .hl')].map(a => a.innerText).join(' '),
-    tiles: Object.fromEntries([...document.querySelectorAll('.unit, .li')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
+    tiles: Object.fromEntries([...document.querySelectorAll('.li')].map(b => [b.querySelector('.disc').dataset.ab, b.innerText])),
   }));
   const says = (what, text, want) => text?.includes(want) || problems.push(`${what} should say "${want}" but says "${(text ?? 'nothing').replace(/\s+/g, ' ')}"`);
-  // The record has to start with these words, so a second record in front of it is caught too.
-  if (!(seen.record + ',').startsWith(expect.record + ',')) problems.push(`record should be "${expect.record}" but is "${seen.record}"`);
-  if ('stakes' in expect && seen.stakes != expect.stakes) problems.push(`your units should read "${expect.stakes}" but read "${seen.stakes}"`);
+  if (seen.record != expect.record) problems.push(`the board's record should be "${expect.record}" but is "${seen.record}"`);
   if (expect.yours && seen.yours.join(', ') != expect.yours.join(', ')) problems.push(`your live picks should run "${expect.yours.join(', ')}" but run "${seen.yours.join(', ')}"`);
   const lists = l => l.map(x => x.join(' ')).join(', ');
   if (expect.lists && lists(seen.lists) != lists(Object.entries(expect.lists))) problems.push(`the list should run "${lists(Object.entries(expect.lists))}" but runs "${lists(seen.lists)}"`);
   for (const f of expect.feeds) says('feeds', seen.feeds, f);
-  for (const a of expect.alerts || []) says('alerts', seen.alerts, a);
   for (const [team, want] of Object.entries(expect.tiles)) says(team + ' tile', seen.tiles[team], want);
 }
 
