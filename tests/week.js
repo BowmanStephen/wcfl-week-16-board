@@ -2,6 +2,7 @@
 // Run: node tests/week.js
 const { chromium } = require('playwright');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 const { HOST, serve, go } = require('./serve.js');
 
@@ -81,6 +82,28 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     await page.waitForSelector('.none');
     await go(page, 'all'); ok('trying again opens the board', await page.locator('article').count() > 8);
   }
+
+  // Just after a merge a browser can still hold an older card.js. This needs a real server, because a routed page has no cache to go stale.
+  const offline = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
+  await Promise.all([true, false].map(async fixed => {
+    let asked = 0, loads = 0;
+    const server = http.createServer((q, r) => {
+      const name = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html', file = path.join(root, name), old = name == 'card.js' && (!asked++ || !fixed);
+      if (!fs.existsSync(file)) return r.writeHead(404).end();
+      const body = fs.readFileSync(file);
+      r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' }[path.extname(name)] || 'font/woff2', 'cache-control': 'max-age=600' });
+      return r.end(old ? String(body).replace('function takeLink', 'function notThereYet') : body);
+    });
+    await new Promise(done => server.listen(0, '127.0.0.1', () => done()));
+    const page = await offline.newPage(); page.on('load', () => loads++); page.setDefaultTimeout(8000);
+    await page.goto(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/?week=16#put=16/PIT+2.5x2,SF-3.5x2`);
+    await page.waitForSelector(fixed ? '.li' : '.noload').catch(() => 0);
+    const text = await page.innerText('#list');
+    if (fixed) ok('an old script beside a new page is fetched again, and the link still works', /2 picks put in from your link/.test(text) && loads == 2, [loads, asked, text]);
+    else ok('if that does not help it says so, after one try', /The board didn’t load/.test(text) && loads == 2, [loads, asked, text]);
+    await page.close(); server.closeAllConnections(); server.close();
+  }));
+  await offline.close();
 
   await browser.close();
   console.log(failed ? failed + ' failed' : 'All right');

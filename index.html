@@ -212,6 +212,28 @@ html{scroll-padding:76px 0 24px}
 <section><h2>Use the public split for the standings, not the pick</h2><p>I had no history to test public betting, so treat it as context. It can help in a pool. If you're behind, choose the less popular side when a game is close to even. If you're ahead, going with the crowd protects your lead.</p></section>
 <section><h2>Published research</h2><p><a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0287601" target="_blank" rel="noopener">Dmochowski, 2023</a> studied more than 5,000 NFL games and found that a line just one point off is usually enough to make a bet worth making. <a href="https://arxiv.org/abs/1710.02824" target="_blank" rel="noopener">Kaunitz and others, 2017</a> profited on soccer by using the market's own average odds to spot outliers, not by building a better model. Bookmakers then limited their accounts.</p></section>
 <section><h2>What this can't tell you</h2><p>The test uses opening and late lines recorded by Prediction Tracker, not your contest's lines. Even a real 53% edge loses often over a single week.</p></section></div></template>
+<script>
+// GitHub Pages lets a browser keep each file for ten minutes, so just after a merge a new page can run with an old script, or the other way round.
+// If that stops the board before its first draw, get every file again and reload once. What follows # in the address is still there afterwards.
+(() => {
+  const up = () => 'up' in document.documentElement.dataset;
+  const fail = () => { const l = document.querySelector('#list'); l.innerHTML = '<div class="noload" role="alert"><p>The board didn\u2019t load. Your picks are still saved in this browser.</p><button>Try again</button></div>'; l.querySelector('button').onclick = () => location.reload() };
+  let busy = false;
+  async function heal() {
+    if (up() || busy) return;
+    busy = true;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem('wcfl-healed')) < 6e4) return fail();
+      sessionStorage.setItem('wcfl-healed', String(Date.now()));
+      const files = [location.pathname + location.search, ...[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean)];
+      await Promise.all(files.map(u => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(15000) })));
+      location.reload();
+    } catch { fail() }
+  }
+  addEventListener('error', heal);
+  addEventListener('unhandledrejection', heal);
+})();
+</script>
 <script src="rules.js"></script>
 <script src="parts.js"></script>
 <script src="card.js"></script>
@@ -684,7 +706,7 @@ const file=async u=>{const r=await fetch(u,{cache:'no-cache',signal:AbortSignal.
 async function start(){put('#list','<p class="mu" role="status">Loading the games\u2026</p>');let id,w;
 try{const {weeks}=await file('weeks/index.json'),ask=new URLSearchParams(location.search).get('week');WEEKS=weeks;id=weeks.includes(ask)?ask:weeks.at(-1);w=await file(`weeks/${id}.json`)}
 catch{return put('#list','<div class="noload" role="alert"><p>The games didn\u2019t load. Your picks are still saved in this browser.</p><button data-retry="1">Try again</button></div>')}
-openWeek(id,w)}
+openWeek(id,w);document.documentElement.dataset.up=''}
 start();
 
 </script></body></html>

@@ -12,6 +12,7 @@ One static page, `index.html`, served by GitHub Pages from `main`. There's no bu
 
 - **The owner merges.** Open a pull request and stop there. If they ask to see changes first, don't commit until they've answered.
 - **The repo is public.** Never commit keys, private links, other people's details or paid component code.
+- **A new page can run with an old script** for ten minutes after a merge. If that stops the first draw, `index.html` gets every file again and reloads once. Anything subtler than an error it can't see.
 - **Older saves must keep loading.** They live in the browser under `wcfl-week-16`. Read them only through `readPick`.
 - **Talk like a bettor.** The owner is sharp, so don't explain betting terms.
 
