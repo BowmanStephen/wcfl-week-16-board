@@ -37,7 +37,7 @@ const cardNow=()=>Rules.card(sizesWithout(null),openWithout(null),superUsed);
 function fits(g,u){const was=myPick(g)?.units;if(was&&u<=was&&stageOf(g)!='missed')return true;
 return!['over','mix'].includes(Rules.card([...sizesWithout(g),u],openWithout(g),superUsed).state)}
 // The size a new pick starts with: the lean's own size if there's room, then 1, then none.
-const startSize=(g,s)=>[g.card?.s==s?g.card.u:1,1].find(u=>fits(g,u))??null;
+const startSize=(g,s)=>[g.card&&leanOf(g)==s?g.card.u:1,1].find(u=>fits(g,u))??null;
 
 // Room for a pick at some size, even if it's one that nothing starts with. Five 1s and a 3 only take a 2.
 const roomFor=g=>Rules.SIZES.some(u=>fits(g,u));
@@ -50,7 +50,7 @@ function newPick(g,side){const was=dropped.get(g.id+side);return{...was,side,num
 const waiting=()=>mine().filter(g=>stageOf(g)=='pick').sort((a,b)=>new Date(a.t)-new Date(b.t));
 const readyToMark=()=>waiting().filter(g=>myPick(g).units);
 const minutesTo=g=>Math.ceil((new Date(g.t)-Date.now())/6e4);
-const openLeans=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&startSize(g,g.card.s)).sort((a,b)=>new Date(a.t)-new Date(b.t));
+const openLeans=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&startSize(g,leanOf(g))).sort((a,b)=>new Date(a.t)-new Date(b.t));
 
 const roomyLean=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&roomFor(g)).sort((a,b)=>new Date(a.t)-new Date(b.t))[0];
 
@@ -122,7 +122,7 @@ const p=fix(true),one=p&&!p.add.length&&p.change.length==1&&p.change[0][1]&&p.ch
 const p=fix();if(!p)return'';const outs=p.change.some(([g])=>isIn(g));return inOne('fix',`${cap(fixText(p))}`,outs?p.change.some(([g,u])=>isIn(g)&&u)?'Change it on Splash too, then mark it in again.':'Drop it on Splash too.':p.add.length?`Then take ${p.add.length==1?'one more game':`${COUNT[p.add.length]||p.add.length} more games`} and the card is legal.`:'That makes the card legal again.',p.change.length?act('fix',outs?p.change.some(([g,u])=>isIn(g)&&u)?'Take it out':'Drop it':p.change.length>1?'Change them':'Change it',null,`class="go" data-p="${sign(p.change)}"`):anyGame(true))}
 const anyGame=main=>`<button class="${main?'go':'lk'}" data-f="all">Take a side in any ${main?'':'other '}game</button>`;
 // Enough to say yes or no to a lean: your number, how it compares, and what the prices say.
-function leanPanel(g){const s=g.card.s,o=opp(g,s).ab;return `${pickTile(g,s,startSize(g,s))}<div class="hw" style="${tone(s)}">${Parts.gap({label:'Market',points:edge(g,s,-g.mk)})}<div class="cov">${prices(g,s)}</div></div>
+function leanPanel(g){const s=leanOf(g),o=opp(g,s).ab;return `${pickTile(g,s,startSize(g,s))}<div class="hw" style="${tone(s)}">${Parts.gap({label:'Market',points:edge(g,s,-g.mk)})}<div class="cov">${prices(g,s)}</div></div>
 ${act('take','Take it',g,`class="go" data-t="${s}" aria-label="Take it: ${nameOf(g,s)}"`)}${act('take',`${nameOf(g,o)} ${line(g,o)} instead`,g,`class="gh" data-t="${o}"`)}${take()}`}
 const canBeIn=g=>{const p=myPick(g);return!p.units||fits(g,p.units)};
 const missButtons=(g,room)=>act('was','It was in',g,`class="go" ${room?'':'disabled'}`)+(!myPick(g).forgot?act('forgot','I forgot it',g,'class="gh"'):'');
@@ -149,10 +149,10 @@ const reason=(g,p,at='r')=>shutAt(g)?p.reason?`<p class="rs">${E(p.reason)}</p>`
 // One line of the slip. It takes a size and a reason until it's in, then holds your number, then shows the score.
 function slipLine(g){const p=myPick(g),went=isIn(g),shut=shutAt(g),edit=canEdit(g),s=shut&&standing(g,p.side,p.number),nm=nameOf(g,p.side);
 const button=edit?`<button class="inb${went?' on':''}" data-x="${went?'out':'in'}" data-i="${g.id}" data-t="${p.side}" aria-label="${went?`In. Take ${nm} back out`:p.units?`It's in: mark ${nm} in on Splash`:roomFor(g)?`Pick a size for ${nm} first`:`No room for ${nm}`}" ${went||p.units?'':'disabled'}>${went?'✓ In':p.units?"It's in":roomFor(g)?'Pick a size':'No room'}</button>`:'';
-return `<li class="li${flash==g.id?' flash':''}${shut?' sh':''}" data-d="s${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${yours(g,p.side)}</span></b><small>${E(where(g,p.side))}, ${shut?s?`${s.a}\u2011${s.h}, ${clock(s)}`:'started':short(g.t)}${g.card&&g.card.s!=p.side?`. The board leans ${g.card.s}`:''}</small></span></button>
+return `<li class="li${flash==g.id?' flash':''}${shut?' sh':''}" data-d="s${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${yours(g,p.side)}</span></b><small>${E(where(g,p.side))}, ${shut?s?`${s.a}\u2011${s.h}, ${clock(s)}`:'started':short(g.t)}${g.card&&leanOf(g)!=p.side?`. The board leans ${leanOf(g)}`:''}</small></span></button>
 ${shut?resultMark(g,s):''}${edit?went?p.units?nudge(g,p):sizer(g,p):sizer(g,p):`<span class="lu">${p.units?unitsOf(p.units):'No size'}</span>`}${button}${reason(g,p)}${edit&&!went?`<button class="dx" data-x="drop" data-i="${g.id}" aria-label="Drop ${nm}">×</button>`:''}${edit&&!went?noRoom(g):''}</li>`}
 function missLine(g){const p=myPick(g),nm=nameOf(g,p.side),room=canBeIn(g);return `<li class="li ms1" data-d="m${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${line(g,p.side)}</span></b><small>${E(where(g,p.side))}. ${myPick(g).forgot?'You forgot it':'Not marked in at kickoff'}${p.units?`, ${unitsOf(p.units)} back`:''}</small></span></button>${act('was','It was in',g,`class="inb gh" aria-label="It was in: ${nm}" ${room?'':'disabled'}`)}</li>`}
-function leanLine(g){const s=g.card.s,o=opp(g,s).ab,n=roomFor(g);return `<li class="li le" data-d="n${g.id}" tabindex="-1" style="${tone(s)}"><button class="who2" data-jump="${g.id}">${disc(team(g,s))}<span><b>${nameOf(g,s)} <span class="wide">${line(g,s)}</span></b><small>${E(where(g,s))}, ${short(g.t)}. ${E(why(g,s))}</small></span></button><span class="lu">${unitsOf(g.card.u)}</span><button class="inb" data-x="take" data-i="${g.id}" data-t="${s}" aria-label="Take ${nameOf(g,s)}" ${n?'':'disabled'}>${n?'Take it':'No room'}</button><button class="inb gh" data-x="take" data-i="${g.id}" data-t="${o}" aria-label="Take ${nameOf(g,o)} instead">${o} ${line(g,o)}</button></li>`}
+function leanLine(g){const s=leanOf(g),o=opp(g,s).ab,n=roomFor(g);return `<li class="li le" data-d="n${g.id}" tabindex="-1" style="${tone(s)}"><button class="who2" data-jump="${g.id}">${disc(team(g,s))}<span><b>${nameOf(g,s)} <span class="wide">${line(g,s)}</span></b><small>${E(where(g,s))}, ${short(g.t)}. ${switched(g)?`Switched ${switched(g)}. `:''}${E(why(g,s))}</small></span></button><span class="lu">${unitsOf(g.card.u)}</span><button class="inb" data-x="take" data-i="${g.id}" data-t="${s}" aria-label="Take ${nameOf(g,s)}" ${n?'':'disabled'}>${n?'Take it':'No room'}</button><button class="inb gh" data-x="take" data-i="${g.id}" data-t="${o}" aria-label="Take ${nameOf(g,o)} instead">${o} ${line(g,o)}</button></li>`}
 
 // Only a pick that is still exactly what you copied can be marked in with the rest.
 const asCopied=g=>{const p=myPick(g);return[g.id,p.side,p.units,contestNumber(g,p.side)].join()};
@@ -163,7 +163,7 @@ const h=(n?`<button data-x="mark">Mark ${n==1?'it':`all ${n}`} in</button>`:'')+
 const superNote=()=>onCard().some(g=>myPick(g).units==5)||!openWithout(null)?'':`<button class="lk" data-x="super" aria-pressed="${superUsed}" ${superUsed&&!P.super?'disabled':''}>${superUsed?'✓ ':''}I've used my 5 this season</button>`;
 
 function myCard(){readSeason();const at=g=>new Date(g.t),L=onCard(),todo=L.filter(g=>!isIn(g)).sort((a,b)=>at(a)-at(b)),done=L.filter(isIn).sort((a,b)=>at(a)-at(b));
-const leans=D.games.filter(g=>g.card&&!(L.includes(g)&&myPick(g).side==g.card.s)),open=leans.filter(g=>!shutAt(g)&&!myPick(g)),closed=leans.filter(shutAt);
+const leans=D.games.filter(g=>g.card&&!(L.includes(g)&&myPick(g).side==leanOf(g))),open=leans.filter(g=>!shutAt(g)&&!myPick(g)),closed=leans.filter(shutAt);
 const slip=(title,G,f)=>G.length?`<h2 data-d="h-${title}">${title}</h2><ul class="sl" data-d="ul-${title}">${G.map(f).join('')}</ul>`:'';
 const head=headline(),lost=mine().filter(g=>stageOf(g)=='missed');
 // A headline that has just changed puts a new button under your finger, whatever changed it.

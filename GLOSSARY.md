@@ -7,7 +7,7 @@ The words this board uses. A word is added here once it's settled. What each one
 **Slate**: Every game the contest offers that week. You pick from it, and one pick a game is the limit.
 *Not:* card.
 
-**Lean**: A side the board likes. It belongs to the board until you take it. If you go the other way, the lean stays where it was, so you can see that you disagree.
+**Lean**: A side the board likes. It belongs to the board until you take it. If the market turns and the other side is better than even at your number, the lean switches, and the board says so. It stops moving at kickoff, and that's the side the board is graded on. If you go the other way, the lean stays where it was, so you can see that you disagree.
 *Not:* pick, card pick, best price.
 
 **Take**: To make a side your pick. You can take the board's lean or the other side. Taking a side doesn't put it in on Splash.

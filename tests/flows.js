@@ -32,6 +32,7 @@ const MAPS = {
     ],
     "One game's states": [
       ["The board's lean", { now: THURSDAY, view: 'nfl', at: g('CAR') }, /Lean CAR [\d.]+% to cover/],
+      ['A lean that switched', { now: THURSDAY, view: 'nfl', feeds: { home: { PIT: -3 } }, tap: g('CAR'), at: `#g${id('CAR')}` }, /Lean: PIT \+2\.5, 2 units, switched from CAR Thu/],
       ['Your side, with the board', { now: THURSDAY, view: 'nfl', save: pick('CAR', 1), at: g('CAR') }, /Your CAR [\d.]+% to cover/, 'Your number, frozen'],
       ['Your side, against the board', { now: THURSDAY, view: 'nfl', save: pick('PIT', 1), at: g('CAR') }, /Your PIT [\d.]+%, board leans CAR/],
       ['Your number, frozen', { now: THURSDAY, view: 'nfl', save: entry('CAR', 1), files: moved, tap: g('CAR'), at: `#g${id('CAR')}` }, /Panthers −2\.5, market .*Splash has moved to −3\.5/],

@@ -17,6 +17,10 @@ const Rules = {
     };
   },
 
+  // What a lean does when the market turns. `chance` is what the sportsbooks give the leaned side to cover, 0 to 1.
+  // It switches to the other side, and only once that side is clearly past even, so it can't flicker. This is the whole rule: change it here.
+  leanAfter: (side, other, chance) => (chance < .495 ? other : side),
+
   // When a number locks. A pick follows Splash until it's in, and after that it keeps the number it went in at.
   numberOf: (pick, splash) => pick?.number ?? splash,
 
