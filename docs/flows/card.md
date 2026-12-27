@@ -1,8 +1,8 @@
 # My picks' states
 
-What you have on Splash, one line each, and how it's going. The words are in [GLOSSARY.md](../../GLOSSARY.md). `node tests/flows.js` reaches each state below on the page, and `node tests/picks.js` tries everything you can do there.
+What you have on Splash, how it's going, and what the market says about each pick. The words are in [GLOSSARY.md](../../GLOSSARY.md). `node tests/flows.js` reaches each state below on the page, and `node tests/picks.js` tries everything you can do there.
 
-The board opens here. Nothing the board thinks is on this page: no leans, prices or edges. Those are under Games. In links and in the code this place is still `card`.
+The board opens here. The board's record is beside yours, but its leans and edges aren't on this page. Those are under Games. In links and in the code this place is still `card`.
 
 ## Page states
 
@@ -10,23 +10,27 @@ The board opens here. Nothing the board thinks is on this page: no leans, prices
 |---|---|---|---|
 | No picks yet | "Tap a side in any game and it shows up here" | Add a pick | You take a side |
 | No picks, week over | "No picks this week" | Nothing | Next week |
-| Units left | Units open, how many are left, and your picks | Add a pick | You take another side, or change a size |
-| Ten used | Units open, and nothing left to do | Nothing | A kickoff |
+| Units left | The meter with room in it, how many are left, and your picks | Add a pick | You take another side, or change a size |
+| Ten used | A full meter, and nothing left to do | Nothing | A kickoff |
 | Ten, not a legal mix | A note that these sizes aren't a legal mix. It doesn't stop you | Change a size | The sizes make a legal mix |
 | Over ten | How many units over. Only a damaged or older save, or two devices, can get here | Make one smaller | Ten or under |
 | Just removed | "Removed", the team, and Undo | Undo, or carry on | Any other press |
-| Some settled | Units won, lost, pushed and void beside what's open | Review the week | The last final |
+| Some settled | Your record and the board's, and units won, live, to come, lost, pushed and void | Review the week | The last final |
 
 Picks are in up to three groups: Playing, Open and Settled. An empty group isn't shown.
+
+The meter has a block for each unit, in its team's color: settled picks first, then playing, then to come.
+
+Chances are at your number, not Splash's. The books are only asked about Splash's number, so theirs is a dash if you changed yours. When each source's prices are from is at the foot of the page, and beside a price only if that one is older.
 
 ## One pick's states
 
 | State | What you see | Can go to |
 |---|---|---|
-| Open | Team, your number, who they play, when, and units | Being changed, removed, playing at kickoff |
+| Open | Team, your number, who they play, when, and units. Under it, the gap to the market, and the chance to cover from the books, Polymarket and Kalshi | Being changed, removed, playing at kickoff |
 | Open, no units | The same, with "Set units" | The same |
 | Being changed | The line opens: sizes, half-point steps for your number, a link to the game, and Remove | Open when you tap the line again |
-| Playing | The score, and whether it's covering | Won, lost or pushed |
+| Playing | The score, whether it's covering, and the chance to cover now from any live exchange price | Won, lost or pushed |
 | Playing, no score yet | That it started and has no score yet | Playing |
 | Won, lost or pushed | The final, with a mark and a word | The end |
 | Called off | "Canceled" or "Postponed". Its units are void | The end |

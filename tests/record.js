@@ -29,6 +29,7 @@ async function check(browser, files, show) {
     await page.evaluate(([id, a, h]) => { N.sc[id] = { a, h, p: 'FT', c: '', end: true }; draw() }, [id, car, pit]);
     ok(at + 'your units count the Steelers', (await text('.sum')).includes(yours), await text('.sum'));
     ok(at + 'the slip names the Steelers', /Steelers \+2\.5/.test(await text(`[data-d=s${id}]`)), await text(`[data-d=s${id}]`));
+    ok(at + 'your record is yours and the board has its own', new RegExp(`You ${yours[2] == 'w' ? '1-0' : '0-1'} The board ${theirs}`).test(await text('.sum')), await text('.sum'));
     await go(page, 'lean');
     ok(at + "the board's record counts the Panthers", (await text('#list')).includes('the board is ' + theirs), await text('#list'));
     await go(page, 'review');

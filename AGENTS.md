@@ -19,8 +19,8 @@ One static page, `index.html`, served by GitHub Pages from `main`. There's no bu
 
 - `rules.js`: units, legal mixes, stages and grading. Nothing about the page.
 - `watch.js`: the Watch place: price moves, ESPN news and injuries, and what you saw last time (`wcfl-watch-16`, never synced).
-- `card.js`: My picks, which the board opens on. The owner wants it simple: only their own picks, a line each, nothing to confirm, and nothing the board thinks. Leans go under Games.
-- `parts.js`: pick tile and its result, gap bar, price with its age, next kickoff. Watch, Live and Review draw a pick with the tile, so change how one looks here. Each one must read well with nothing passed in.
+- `card.js`: My picks, which the board opens on. The owner wants the depth without the steps: only their own picks, each with what the market says, their record beside the board's, and nothing to confirm. Leans go under Games.
+- `parts.js`: pick tile and its result, the ten-unit meter, gap bars, price with its age, next kickoff. Watch, Live and Review draw a pick with the tile, so change how one looks here. Each one must read well with nothing passed in.
 - `index.html`: everything else. `PLACES` lists the three places and their views. A new view goes inside a place.
 - `sync.js` and `relay/api/picks.js`: picks shared between the owner's devices.
 - `weeks/`: one file per week. [weeks/README.md](weeks/README.md) says how to add one.

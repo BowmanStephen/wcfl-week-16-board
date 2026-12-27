@@ -23,10 +23,20 @@ const Parts = {
     return `<div class="lane"><span>${label}</span><div class="tr" aria-hidden="true">${flat ? '' : `<i class="${x > 0 ? 'up' : 'dn'}" style="${x > 0 ? 'left' : 'right'}:50%;width:${width}%"></i>`}</div><span>${points == null ? 'no line' : flat ? 'even' : Math.abs(x).toFixed(1) + (x > 0 ? ' better' : ' worse')}</span></div>`;
   },
 
+  // The same gap as a small bar beside its words. Full at three points, because most are half a point or a point.
+  gapBar: (points = 0) => `<span class="gb" aria-hidden="true">${Math.abs(points) < .05 ? '' : `<i class="${points > 0 ? 'up' : 'dn'}" style="${points > 0 ? 'left' : 'right'}:50%;width:${Math.min(3, Math.abs(points)) / 3 * 50}%"></i>`}</span>`,
+
   // A chance from one source, and when it's from. No age means it's live.
   /** @param {{chance?: number, source?: string, age?: string}} [from] */
   price: ({ chance, source = 'Sportsbooks', age } = {}) =>
     `<p><span class="wide v">${chance == null ? '–' : (chance * 100).toFixed(1) + '%'}</span>${Parts.esc(source)}${chance == null ? '<small>No price yet</small>' : age ? `<small>${Parts.esc(age)}</small>` : ''}</p>`,
+
+  // Units toward ten, a block each in its team's color. `picks` is [{units, tone}], in the order they're drawn, and `says` is markup for the line under it.
+  /** @param {{picks?: {units?: number, tone?: string}[], says?: string}} [card] */
+  meter({ picks = [], says = '' } = {}) {
+    const used = picks.reduce((n, p) => n + (p.units || 0), 0);
+    return `<div class="meter"><p class="wide">${used}<small> of 10</small></p><div class="ten" aria-hidden="true">${picks.map(p => `<i style="${p.tone || ''}"></i>`.repeat(p.units || 0)).join('')}${'<i class="no"></i>'.repeat(Math.max(0, 10 - used))}</div><p class="ms">${says}</p></div>`;
+  },
 
   // A countdown to a kickoff.
   /** @param {{says?: string, minutes?: number}} [when] */

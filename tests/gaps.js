@@ -51,7 +51,7 @@ const TESTS = {
       await b.tap(`${car} .row`); ok('opening it says what that means', /any pick on it is void/.test(await b.text(`${car} .body`)) && !/undefined|NaN/.test(await b.text(car)), await b.text(car));
       await b.go('all'); ok('Find says so', (await b.text(car)).includes(word), await b.text(car));
       await b.go('card'); const mine = await b.text(), slip = await b.text(line('CAR'));
-      ok('My picks says so and counts its units as void', slip.includes(word) && !/10|Halftime/.test(slip) && /1 unit open 2 void 7 units left/.test(mine), mine);
+      ok('My picks says so and counts its units as void', slip.includes(word) && !/10|Halftime/.test(slip) && /1 to come 2 void 7 units left/.test(mine), mine);
       ok('nothing broke', !b.errors.length, b.errors); await b.close();
 
       const r = await open(browser, { now: OVER, save: { ...entry('CAR', 2), ...entry('KC', 1), ...final('SF', 20, 17), ...final('CAR', 30, 3) }, files: week16({ [id('CAR')]: { off } }), view: 'review' }), all = await r.text();
@@ -109,7 +109,7 @@ const TESTS = {
     ok('a game with nothing riding on it still finishes', await d.page.evaluate(i => phase(byId(i)), id('NYJ')) == 2);
     d.feeds.scores = { CAR: [20, 10] }; await d.pass(11e3);
     ok('it finishes when the final comes', await under() == 'Finished', await under());
-    await d.go('card'); ok('and My picks settles it', /0 units open 2 won/.test(await d.text('.sum')), await d.text('.sum'));
+    await d.go('card'); ok('and My picks settles it', /2 of 10 2 won/.test(await d.text('.sum')), await d.text('.sum'));
     await d.close();
   },
 };
