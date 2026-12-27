@@ -67,6 +67,25 @@ const TESTS = {
     ok('with the relay down, Kalshi says when it is from', /Kalshi, Thu \d+:\d\d PM/.test(one.key) && /Polymarket, live/.test(one.key), one.key);
   },
 
+  async starters(browser) {
+    const kick = { ['kick:' + id('TEN')]: { number: -3, home: .44, at: Date.parse(week.games.find(g => g.id == id('TEN')).t) - 3e4 } }, save = { ...entry('TEN', 1), ...kick, ...final('TEN', 14, 28) };
+    const b = await open(browser, { now: '2026-12-29T06:30:00Z', save, view: 'review', width: 320 }), { page } = b, box = () => page.inputValue('#ans'), start = i => page.locator('[data-start]').nth(i);
+    const L = await page.locator('[data-start]').allInnerTexts();
+    ok('a good number that lost gets its own starters', L.length == 3 && /take it again/.test(L[0]) && /beat me/.test(L[1]), L);
+    await start(0).focus(); await page.keyboard.press('Enter');
+    ok('by keyboard, one goes in the box and you carry on typing', await box() == "I'd take it again because " && await page.evaluate(() => document.activeElement.id) == 'ans', await box());
+    ok('a starter alone is not saved as an answer', !(await b.saved())['answer:' + id('TEN')]);
+    await b.pass(11e3); ok('and a redraw keeps it', await box() == "I'd take it again because ", await box());
+    await start(1).click(); ok('another one takes its place', await box() == 'What beat me was ', await box());
+    await page.keyboard.type('two late scores');
+    await start(2).click(); ok('nothing you wrote is overwritten', await box() == 'What beat me was two late scores\nThe number was right, but ', await box());
+    await page.keyboard.type('so what'); await b.load(); await b.go('review');
+    ok('what you finish is there after a refresh', await box() == 'What beat me was two late scores\nThe number was right, but so what', await box());
+    await page.fill('#ans', 'x'.repeat(490)); await start(0).click(); ok('a full box is left alone', await box() == 'x'.repeat(490));
+    ok('they fit at 320', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await b.close();
+  },
+
   async scores(browser) {
     const save = entry('CAR', 2), note = '[data-d=noscores]';
     const b = await open(browser, { now: PLAYING, save, view: 'live', feeds: { down: true } });

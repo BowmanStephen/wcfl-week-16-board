@@ -43,6 +43,7 @@ Under both, one line says whether your picks are shared between devices. Those s
 
 ## Events
 
+- **Start an answer.** Two or three ways to begin, by how the pick went. Tapping one puts it in the box and leaves anything you wrote. It isn't saved until you add to it.
 - **Answer the question.** Saves as you type, and shows up in another tab.
 - **A final is corrected.** After a refresh, the new score replaces the saved one and the grade follows.
 - **Change a number after the game.** The result is graded again on the new number. The kickoff price only counts for the number it was kept for.

@@ -28,7 +28,7 @@ const contestNumber=(g,s)=>Rules.numberFor(sideOf(g,s),g.cs);
 const numberOn=(g,s)=>{const p=myPick(g);return Rules.numberOf(p?.side==s?p:null,contestNumber(g,s))},yours=(g,s)=>sg(numberOn(g,s));
 const isIn=g=>myPick(g)?.number!=null;
 // A pick marked in after kickoff stays open to correction, because the mark is a memory of what is on Splash.
-const canEdit=g=>!shutAt(g)||isIn(g)&&myPick(g).at>=new Date(g.t);
+const canEdit=g=>!shutAt(g)||isIn(g)&&myPick(g).at>=Date.parse(g.t);
 
 const sizesWithout=g=>onCard().filter(x=>x!=g).map(x=>myPick(x).units).filter(Boolean);
 const openWithout=g=>D.games.filter(x=>x!=g&&!shutAt(x)&&!myPick(x)?.units).length;
@@ -47,12 +47,12 @@ function swapFor(g,u){const x=facts(),L=movable().filter(y=>y!=g),p=Rules.plan([
 // A new pick on a side. If you dropped that same side earlier, it comes back with its size and reason.
 function newPick(g,side){const was=dropped.get(g.id+side);return{...was,side,number:null,at:null,units:was&&(!was.units||fits(g,was.units))?was.units:startSize(g,side)}}
 
-const waiting=()=>mine().filter(g=>stageOf(g)=='pick').sort((a,b)=>new Date(a.t)-new Date(b.t));
+const waiting=()=>mine().filter(g=>stageOf(g)=='pick').sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
 const readyToMark=()=>waiting().filter(g=>myPick(g).units);
-const minutesTo=g=>Math.ceil((new Date(g.t)-Date.now())/6e4);
-const openLeans=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&startSize(g,leanOf(g))).sort((a,b)=>new Date(a.t)-new Date(b.t));
+const minutesTo=g=>Math.ceil((Date.parse(g.t)-Date.now())/6e4);
+const openLeans=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&startSize(g,leanOf(g))).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
 
-const roomyLean=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&roomFor(g)).sort((a,b)=>new Date(a.t)-new Date(b.t))[0];
+const roomyLean=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&roomFor(g)).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t))[0];
 
 // Missed picks you haven't said anything about yet.
 const unanswered=()=>missed().filter(g=>!myPick(g).forgot);
@@ -64,7 +64,7 @@ const comeBack=()=>onCard().filter(g=>isIn(g)&&!shutAt(g)&&myPick(g).units).sort
 const sizes=L=>L.map(g=>myPick(g).units);
 // Picks that can still go in. One with no size and no room for one can't.
 const canGoIn=()=>waiting().filter(g=>myPick(g).units||roomFor(g));
-const noReason=()=>onCard().filter(g=>!shutAt(g)&&myPick(g).units&&!myPick(g).reason).sort((a,b)=>new Date(a.t)-new Date(b.t));
+const noReason=()=>onCard().filter(g=>!shutAt(g)&&myPick(g).units&&!myPick(g).reason).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
 const inSizes=()=>onCard().filter(isIn).map(g=>myPick(g).units).filter(Boolean);
 const facts=()=>({in:inSizes(),back:sizes(comeBack()),out:sizes(movable()),open:openWithout(null),superUsed,missed:unanswered().length,minutes:canGoIn()[0]?minutesTo(canGoIn()[0]):Infinity});
 const unitState=()=>Rules.headline({...facts(),missed:0,minutes:Infinity});
@@ -82,9 +82,9 @@ const sizesInWords=r=>list([5,3,2,1].map(u=>[u,r.filter(x=>x==u).length]).filter
 const anyOf=L=>L.map(sizesInWords).join(', or ');
 // When the games run out. A card that needs seven more is dead once fewer than seven are still to kick off.
 function lastCall(c){const all=c.needs||[],plain=all.filter(m=>!m.includes(5)),n=Math.min(...(plain.length?plain:all).map(m=>m.length));if(!(n>=3&&n<99))return'';
-const open=D.games.filter(g=>!shutAt(g)&&!myPick(g)?.units).sort((a,b)=>new Date(b.t)-new Date(a.t));if(open.length<n)return'';
+const open=D.games.filter(g=>!shutAt(g)&&!myPick(g)?.units).sort((a,b)=>Date.parse(b.t)-Date.parse(a.t));if(open.length<n)return'';
 // Said when it matters: before you start, and once the last call is within a day.
-if(c.used&&new Date(open[n-1].t)-Date.now()>864e5)return'';
+if(c.used&&Date.parse(open[n-1].t)-Date.now()>864e5)return'';
 return` ${plain.length<all.length?'Without the 5, you':'You'} need ${n}${c.used?' more':''} games, and after ${short(open[n-1].t)} there won't be enough left.`}
 function says(){const c=cardNow(),is=unitState(),n=openWithout(null),left=10-c.used,blank=onCard().filter(g=>!myPick(g).units).length,todo=readyToMark().length;
 return{empty:'Nothing on your card yet.'+lastCall(c),done:'Ten units. Your card is legal and all in on Splash.',ten:`Ten units. Your card is legal, with ${todo} still to put in.`,under:`${unitsOf(left)} left. Finish with ${anyOf(c.needs||[])}.${lastCall(c)}`,
@@ -94,7 +94,7 @@ back:`${unitsOf(c.used)} on your card, and no legal card with what's in on Splas
 const meter=()=>Parts.meter({says:says(),picks:onCard().map(g=>{const p=myPick(g);return{units:p.units,tone:tone(p.side),in:p.number!=null}})});
 
 // Undo outlives kickoff for ten minutes, so a slip of the finger at 12:59 isn't stuck. The pick goes back to Missed.
-const undoable=()=>entered.map(byId).filter(g=>isIn(g)&&(canEdit(g)||Date.now()-new Date(g.t)<6e5));
+const undoable=()=>entered.map(byId).filter(g=>isIn(g)&&(canEdit(g)||Date.now()-Date.parse(g.t)<6e5));
 // The headline: the one thing to do next, in the order of docs/flows/card.md, with one main button.
 const pickTile=(g,s,units)=>Parts.tile({name:team(g,s).nm,number:yours(g,s),note:`${where(g,s)}, ${short(g.t)}`,units,tone:tone(s),logo:disc(team(g,s))});
 // What a fix changes, written down on its button, so a tap can't do anything but what it said.
@@ -114,7 +114,7 @@ return inOne('missed',`Missed: ${n(g)} ${line(g,p.side)}`,`${room?"You never mar
 if(blank&&['empty','under'].includes(is))return inOne('size',`${n(blank)} needs a size`,'',pickTile(blank,myPick(blank).side)+sizer(blank,myPick(blank))+noRoom(blank));
 if(is=='empty')return inOne('empty','Start with the board\'s leans','',(lean?take():'')+anyGame());
 if(is=='ten')return inOne('ten','Next to put in',(first.t==w.at(-1).t?'':'Soonest kickoff first. ')+numberAge(),putIn(first,myPick(first),true));
-if(is=='done'){const soon=onCard().filter(g=>!shutAt(g)).sort((a,b)=>new Date(a.t)-new Date(b.t))[0];const bare=noReason().length,next=soon?`${n(soon)} kicks off ${short(soon.t)}.`:'';
+if(is=='done'){const soon=onCard().filter(g=>!shutAt(g)).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t))[0];const bare=noReason().length,next=soon?`${n(soon)} kicks off ${short(soon.t)}.`:'';
 return bare?inOne('done','All in',`${next} ${bare} pick${bare==1?' has':'s have'} no reason yet. You can add one until kickoff.`,act('reasons','Add a reason',null,'class="go"')):inOne('done','All in',`Nothing to do. ${next}`)}
 if(is=='dead')return w.length?inOne('dead',"This card can't reach ten","If Splash took the picks you have, mark them in.",putIn(first)):openWithout(null)?inOne('dead',"This card can't reach ten",''):'';
 if(is=='under'){if(lean)return inOne('lean','Next lean','',leanPanel(lean));
@@ -162,7 +162,7 @@ const h=(n?`<button data-x="mark">Mark ${n==1?'it':`all ${n}`} in</button>`:'')+
 // Only worth asking while a 5 could still go on this card.
 const superNote=()=>onCard().some(g=>myPick(g).units==5)||!openWithout(null)?'':`<button class="lk" data-x="super" aria-pressed="${superUsed}" ${superUsed&&!P.super?'disabled':''}>${superUsed?'✓ ':''}I've used my 5 this season</button>`;
 
-function myCard(){readSeason();const at=g=>new Date(g.t),L=onCard(),todo=L.filter(g=>!isIn(g)).sort((a,b)=>at(a)-at(b)),done=L.filter(isIn).sort((a,b)=>at(a)-at(b));
+function myCard(){readSeason();const at=g=>Date.parse(g.t),L=onCard(),todo=L.filter(g=>!isIn(g)).sort((a,b)=>at(a)-at(b)),done=L.filter(isIn).sort((a,b)=>at(a)-at(b));
 const leans=D.games.filter(g=>g.card&&!(L.includes(g)&&myPick(g).side==leanOf(g))),open=leans.filter(g=>!shutAt(g)&&!myPick(g)),closed=leans.filter(shutAt);
 const slip=(title,G,f)=>G.length?`<h2 data-d="h-${title}">${title}</h2><ul class="sl" data-d="ul-${title}">${G.map(f).join('')}</ul>`:'';
 const head=headline(),lost=mine().filter(g=>stageOf(g)=='missed');
@@ -175,7 +175,7 @@ ${closed.length?`<h2>How the board's leans did</h2><div class="units">${closed.m
 
 // Taking a side anywhere on the board. A pick that's in has to come back out first, so the slip shows it instead of flipping it.
 function tapTeam(g,side){if(myPick(g)?.number!=null){flash=g.id;return false}
-pi.state.change(d=>{P=d;if(d['pick:'+g.id]==side)return dropPick(d,g);
+pi.state.change(d=>{P=d;if(readPick(d,g)?.side==side)return dropPick(d,g);
 if(readPick(d,g))setPick(d,g,{side});else setPick(d,g,newPick(g,side))});return true}
 function markIn(L){pi.state.change(d=>{for(const g of L){const p=readPick(d,g);if(p)setPick(d,g,{number:contestNumber(g,p.side),at:Date.now(),forgot:undefined})}});entered=L.map(g=>g.id)}
 const takeOut=L=>pi.state.change(d=>{for(const g of L)if(readPick(d,g))setPick(d,g,{number:null,at:null})});
@@ -211,7 +211,7 @@ const MOVES=['take','drop','back','in','out','was','mark','forgot','unforget','f
 const bounced=()=>Date.now()-movedAt<400;
 async function cardTap(b){const {x,i}=b.dataset,g=i&&byId(i);if(MOVES.includes(x))movedAt=Date.now();
 if(g&&shutAt(g)&&!(['was','forgot','unforget'].includes(x)?stageOf(g)=='missed':x=='back'||canEdit(g)))return draw();
-if(x=='copy'){const ok=await copyPicks();draw();const c=$('[data-x=copy]');if(c){c.textContent=ok?'Copied':"Couldn't copy";setTimeout(draw,1500);if(document.activeElement==document.body)($('[data-x=mark]')||c).focus({preventScroll:true})}return}
+if(x=='copy'){const ok=await copyPicks();movedAt=Date.now();draw();const c=$('[data-x=copy]');if(c){c.textContent=ok?'Copied':"Couldn't copy";setTimeout(draw,1500);if(document.activeElement==document.body)($('[data-x=mark]')||c).focus({preventScroll:true})}return}
 took=null;flash=null;asked=null;if(x!='back')gone=null;if(x!='forgot')settled=null;if(!['in','was','mark','num','unmark','reasons','why'].includes(x))entered=[];
 const keyed=b.matches(':focus-visible'),inHead=!!b.closest('.hl'),li=b.closest('li')?.dataset.d,next=b.closest('li')?.nextElementSibling?.dataset.d;ACTIONS[x](g,b.dataset);draw();
 // The button you pressed may be gone. From the headline, the keyboard stays on the headline. From a line, it goes to that line or the next one,

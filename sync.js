@@ -70,7 +70,7 @@ const Sync = (() => {
     const r = await fetch(URL_, { method, cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + get(KEY), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
     if (r.status == 401) throw Object.assign(Error('refused'), { refused: true });
     if (r.status == 409) return null;
-    if (!r.ok) throw Error(r.status);
+    if (!r.ok) throw Error(String(r.status));
     return r.json();
   }
   async function run() {
@@ -102,7 +102,7 @@ const Sync = (() => {
   const link = /^#sync=([\w-]{32,})$/.exec(location.hash);
   if (link) {
     history.replaceState(null, '', location.pathname + location.search); // so the key isn't left in the address bar
-    try { localStorage.setItem(KEY, link[1]); S.state = 'waiting'; S.linked = true } catch {}
+    try { localStorage.setItem(KEY, link[1]); S.state = 'waiting'; S.linked = true } catch {} // eslint-disable-line no-restricted-syntax -- Review then says these picks are only on this device
   }
   return S;
 })();

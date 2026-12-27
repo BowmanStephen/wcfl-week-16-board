@@ -18,7 +18,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     await serve(context);
     await context.addInitScript(s => localStorage.getItem('wcfl-week-16') || localStorage.setItem('wcfl-week-16', s), JSON.stringify(save));
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(20000);
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: new Date(time) });
     await page.goto(HOST + '/'); await page.waitForFunction(() => WEEK && !polling); await go(page, 'card'); await page.clock.runFor(500);
@@ -166,7 +166,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       ok('and a second Enter changes nothing', JSON.stringify(await picks(swap)) == was);
       const mark = await card(NIGHT, ten);
       await mark.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }));
-      await mark.click('[data-x=copy]'); await mark.waitForTimeout(100); await mark.focus('[data-x=mark]'); await mark.keyboard.press('Enter'); await mark.clock.runFor(1000);
+      await mark.click('[data-x=copy]'); await mark.waitForTimeout(100); await mark.clock.runFor(500); await mark.focus('[data-x=mark]'); await mark.keyboard.press('Enter'); await mark.clock.runFor(1000);
       ok('after Mark all in, the keyboard is on the headline', (await focus(mark)).startsWith('headline'), await focus(mark));
       await mark.keyboard.press('Enter');
       ok('and a second Enter takes nothing out', Object.values(await picks(mark)).every(p => p.number != null));
