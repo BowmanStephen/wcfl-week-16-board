@@ -73,10 +73,10 @@ const states = [
   await page.evaluate(() => { for (const g of D.games) g.cs += 2; draw() });
   check('and they stay locked when Splash moves', JSON.stringify(await page.evaluate(() => mine().map(g => yours(g, myPick(g).side)))) == JSON.stringify(kept.map(p => (p.number > 0 ? '+' : '\u2212') + Math.abs(p.number))));
 
-  // Each shared part with nothing handed to it.
-  const blank = await page.evaluate(() => { const L = document.querySelector('#list'); L.innerHTML = `<div class="hl">${Parts.tile()}${Parts.gap()}<div class="cov">${Parts.price()}</div>${Parts.meter()}<p>${Parts.kickoff()}</p></div>`; return L.innerText.replace(/\s+/g, ' ') });
+  // Each shared part with nothing handed to it, in a place of its own so a price check can't redraw it away.
+  const blank = await page.evaluate(() => { const L = document.querySelector('#list').parentElement.appendChild(document.createElement('div')); L.id = 'blank'; L.innerHTML = `<div class="hl">${Parts.tile()}${Parts.gap()}<div class="cov">${Parts.price()}</div>${Parts.meter()}<p>${Parts.kickoff()}</p></div>`; return L.innerText.replace(/\s+/g, ' ') });
   check('parts read well with nothing in them', !/undefined|NaN|null/.test(blank) && ['No pick yet', 'no line', 'No price yet', '0 of 10', 'Every game has closed.'].every(t => blank.includes(t)), blank);
-  await page.locator('.hl').screenshot({ path: path.join(out, 'parts-blank.png') });
+  await page.locator('#blank .hl').screenshot({ path: path.join(out, 'parts-blank.png') });
   await browser.close();
   process.exitCode = failed ? 1 : 0;
 })();
