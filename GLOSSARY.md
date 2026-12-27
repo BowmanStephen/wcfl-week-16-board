@@ -13,6 +13,9 @@ The words this board uses. A word is added here once it's settled. What each one
 **Take**: To make a side your pick. You can take the board's lean or the other side. Taking a side doesn't put it in on Splash.
 *Not:* enter, put in.
 
+**Call**: What an ESPN writer or a model says about a game. It's theirs, and it changes nothing on your card.
+*Not:* take, pick, lean.
+
 **Pick**: A side you took, either by tapping the team or by taking the board's leans. If you never took one, you had no picks that week, whatever the board liked.
 *Not:* anything the board or a writer chose.
 

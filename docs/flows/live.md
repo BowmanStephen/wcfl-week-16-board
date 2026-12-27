@@ -19,7 +19,7 @@ The board opens here while one of your games is on.
 
 | State | What you see | Can go to |
 |---|---|---|
-| Closed, no score | Kickoff time and "closed" | Any state below. After five hours it's taken as over |
+| Closed, no score | Kickoff time and "closed" | Any state below. After five hours it's taken as over, unless you have an entry on it |
 | Covering | "Covering by" and the margin on your number | Short, on the number, old score, final |
 | Short | "Short by" and the margin | The same |
 | On the number | "On the number", which is a push if it ends there | The same |
@@ -31,12 +31,11 @@ The board opens here while one of your games is on.
 ## Events
 
 - **A score arrives.** The margin changes in place. Games trade places only when nobody is touching the list.
-- **The score feed stops.** After two minutes each live score shows its time.
-- **A game ends.** It moves to Finished and the page holds still. The final is saved, so a refresh without the feed keeps it.
+- **The score feed stops.** After two minutes each live score shows its time. After two missed tries, one line at the top says scores aren't coming in and since when. It goes when the feed answers.
+- **A game ends.** Your entry leaves your live picks only on a final, so the list and your units agree. It moves to Finished and the page holds still. The final is saved, so a refresh without the feed keeps it.
 - **Midnight.** Nothing changes for a game that's still on.
 - **Kickoff price.** Kept from the last 15 minutes before kickoff, if the board was open with live prices.
 
 ## What breaks
 
-1. **Nothing says that scores aren't coming in.** Open the board on Sunday with the score feed down and every game reads "closed". A score that's been stuck for hours goes to Finished five hours after kickoff, while its units still count as live. Ticket 58.
-2. **A canceled or moved game never ends.** Its units stay live and Review waits for it all week. Ticket 59.
+1. **A canceled or moved game never ends.** Its units stay live and Review waits for it all week. Ticket 59.

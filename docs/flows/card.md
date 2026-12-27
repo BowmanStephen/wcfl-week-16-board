@@ -26,6 +26,8 @@ More than one can be true. The headline is the first one that is true in this or
 
 A pick with no size counts as not on the card yet. It has to be sized before it can go in, and if the card has no room for it, the headline skips it.
 
+Once the header scrolls away, one line under the places keeps your units and the next pick to put in on screen. It says when there's nothing left to put in.
+
 ## One pick's stages
 
 | Stage | Means | Can go to |

@@ -14,6 +14,8 @@ Give it a wrong case and watch it fail. `node tests/record.js` does this on ever
 
 `node tests/flows.js` reaches every state on the maps for Find, Live and Review, and fails if a map and the board disagree. When you add a state, add it to both.
 
+`node tests/gaps.js` checks what stays in view on Card, what an open game does at kickoff, and what the board says when Kalshi or the scores are missing.
+
 ## 3. Three agents who didn't write the change
 
 Give each its own clone, the goal in the owner's words and the flow's page. Don't tell them what earlier rounds found.

@@ -6,7 +6,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { Moments: { THURSDAY, PLAYING, OVER }, week, id, entry, pick, final, kickoff, open } = require('./open.js');
 
 // Saturday morning, when Thursday's lines are more than a day old, and Monday before the last three games.
-const LATE = '2026-12-26T12:00:00Z', BEFORE_MONDAY = '2026-12-28T15:00:00Z', g = ab => `#g${id(ab)} .row`;
+const LATE = '2026-12-26T12:00:00Z', BEFORE_MONDAY = '2026-12-28T15:00:00Z', g = ab => `#g${id(ab)} .row`, a = ab => `#g${id(ab)}`;
 const won = (ab, chance) => ({ ...entry(ab, 1), ...(chance && kickoff(ab, chance)) });
 const carWins = final('CAR', 20, 3), carLoses = final('CAR', 3, 20), playing = (a, h, ab = 'CAR') => ({ scores: { [ab]: [a, h, 'Q2', '1:10'] } });
 const even = Object.fromEntries(week.games.map(x => [x.h.ab, x.cs])), moved = { 'weeks/16.json': JSON.stringify({ ...week, games: week.games.map(x => x.id == id('CAR') ? { ...x, cs: 3.5 } : x) }) };
@@ -48,12 +48,12 @@ const MAPS = {
       ['All over', { now: OVER, view: 'live', save: { ...entry('CAR', 2), ...carWins } }, /You 1-0.*The board 1-0.*Every game is over/],
     ],
     "One game's states": [
-      ['Closed, no score', { now: PLAYING, view: 'live', save: entry('CAR', 2), at: g('CAR') }, /^1:00 PM ET closed$/],
-      ['Covering', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7), at: g('CAR') }, /Your CAR Covering by 0\.5/],
-      ['Short', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(7, 10), at: g('CAR') }, /Your CAR Short by 5\.5/],
-      ['On the number', { now: PLAYING, view: 'live', save: entry('ATL', 1), feeds: playing(10, 7, 'TB'), at: g('ATL') }, /Your ATL On the number/],
-      ['Old score', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7), cut: 3, at: g('CAR') }, /10.7 Score from 2:\d\d PM ET$/],
-      ['Missed, playing', { now: PLAYING, view: 'live', save: pick('CAR', 2), feeds: playing(10, 7), at: g('CAR') }, /Missed CAR Covering by/],
+      ['Closed, no score', { now: PLAYING, view: 'live', at: g('CAR') }, /^1:00 PM ET closed$/],
+      ['Covering', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7), at: a('CAR') }, /Your pick .*Covering by 0\.5/],
+      ['Short', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(7, 10), at: a('CAR') }, /Your pick .*Short by 5\.5/],
+      ['On the number', { now: PLAYING, view: 'live', save: entry('ATL', 1), feeds: playing(10, 7, 'TB'), at: a('ATL') }, /Your pick .*On the number/],
+      ['Old score', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7), cut: 3, at: a('CAR') }, /CAR 10, PIT 7.*Score from 2:\d\d PM ET$/],
+      ['Missed, playing', { now: PLAYING, view: 'live', save: pick('CAR', 2), feeds: playing(10, 7), at: a('CAR') }, /Missed .*Covering by/],
       ['Final', { now: PLAYING, view: 'live', save: { ...entry('CAR', 2), ...carWins }, at: g('CAR') }, /CAR 20, PIT 3 Your CAR −2\.5 Won/],
       ['Over, no score', { now: OVER, view: 'live', at: g('CAR') }, /CAR at PIT No score/],
     ],
@@ -69,11 +69,11 @@ const MAPS = {
       ['Only pushes', { now: OVER, view: 'review', save: { ...won('ATL', .52), ...final('TB', 20, 17) } }, /You went 0-0-1(?!.*Saves as you type)/],
     ],
     "One entry's groups": [
-      ['Good number, won', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins }, at: '.rvs' }, /Good number, won.*Panthers −2\.5 Won by 14\.5.*55\.0% at kickoff/],
+      ['Good number, won', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins }, at: '.rvs' }, /Good number, won.*Panthers .*55\.0% at kickoff −2\.5 1 unit Won by 14\.5/],
       ['Good number, lost', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carLoses }, at: '.rvs' }, /Good number, lost.*Lost by 19\.5/],
-      ['Lucky', { now: OVER, view: 'review', save: { ...won('CAR', .5), ...carWins }, at: '.rvs' }, /Lucky.*Won by 14\.5.*50\.0% at kickoff/],
+      ['Lucky', { now: OVER, view: 'review', save: { ...won('CAR', .5), ...carWins }, at: '.rvs' }, /Lucky.*50\.0% at kickoff.*Won by 14\.5/],
       ['Wrong', { now: OVER, view: 'review', save: { ...won('CAR', .45), ...carLoses }, at: '.rvs' }, /Wrong.*Lost by 19\.5/],
-      ['Push', { now: OVER, view: 'review', save: { ...won('ATL', .52), ...final('TB', 20, 17) }, at: '.rvs' }, /Push 1.*Falcons \+3 Push/],
+      ['Push', { now: OVER, view: 'review', save: { ...won('ATL', .52), ...final('TB', 20, 17) }, at: '.rvs' }, /Push 1.*Falcons .*\+3 1 unit Push/],
       ['No kickoff price', { now: OVER, view: 'review', save: { ...won('CAR'), ...carWins }, at: '.rvs' }, /^No kickoff price 1/],
       ['Still to finish', { now: OVER, view: 'review', save: won('CAR', .55), at: '.rvs' }, /Still to finish 1.*No score yet/],
       ['Missed', { now: OVER, view: 'review', save: pick('CAR', 1), at: '.rvs' }, /Missed 1.*Not marked in/],

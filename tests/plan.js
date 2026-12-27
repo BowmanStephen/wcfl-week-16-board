@@ -61,20 +61,18 @@ const PROMISES = [
     open: { now: '2027-01-02T18:00:00Z', save: entry('CAR', 2), files: week17(), view: 'card' }, shot: 'header', broken: ['index.html', "K='wcfl-week-'+week", "K='wcfl-week-16'"],
     see: async b => /Week 17/.test(await b.text('header')) && !await b.page.locator(line('CAR')).count() && await b.page.evaluate(() => Object.keys(P).length == 0) },
   { id: 'results', part: 'What the plan said was wrong', says: 'A win looks different from a loss', tickets: ['tiles'], is: 'made',
-    open: { now: OVER, feeds: { scores: { SDSU: [25, 47], ILL: [24, 27], TB: [20, 17] } }, view: 'card' }, shot: '.units', broken: ['index.html', '<span class="mk ${s?s.state:\'\'}">', '<span class="mk">'],
+    open: { now: OVER, feeds: { scores: { SDSU: [25, 47], ILL: [24, 27], TB: [20, 17] } }, view: 'card' }, shot: '.units', broken: ['parts.js', '<span class="mk ${state}">', '<span class="mk">'],
     see: async b => await b.page.locator('.units .mk.won svg').count() == 1 && await b.page.locator('.units .mk.lost svg').count() == 1 && await b.page.locator('.units .mk.push svg').count() == 1 && /47.25/.test(await b.text(`[data-d=l${id('UNLV')}]`)) },
-  { id: 'price-age', part: 'What the plan said was wrong', says: 'Every price shows how old it is', tickets: ['age'], is: 'partly', note: 'Every price in a game has its time. On Watch, an old sportsbook cover chance has none of its own. The time is on the market line beside it.',
+  { id: 'price-age', part: 'What the plan said was wrong', says: 'Every price shows how old it is', tickets: ['age'], is: 'made',
     open: { now: SUNDAY, feeds: { down: true }, view: 'nfl' }, shot: `#g${id('CAR')} .cov`, shotFirst: true, broken: ['parts.js', "age ? `<small>", "0 ? `<small>"],
-    see: async b => { const g = `#g${id('CAR')}`; await b.tap(`${g} .row`); await b.snap(`${g} .cov`); return (await b.page.locator(`${g} .cov`).first().locator('p').allInnerTexts()).every(t => /(Wed|Thu) \d+:\d\d/.test(t)) },
-    gap: async b => { await b.go('watch'); return (await b.page.locator(`[data-d=w${id('CAR')}] .wc p`).allInnerTexts()).every(t => /(Wed|Thu) \d+:\d\d/.test(t)) } },
+    see: async b => { const g = `#g${id('CAR')}`; await b.tap(`${g} .row`); await b.snap(`${g} .cov`); return (await b.page.locator(`${g} .cov`).first().locator('p').allInnerTexts()).every(t => /(Wed|Thu) \d+:\d\d/.test(t)) && (await b.go('watch'), (await b.page.locator(`[data-d=w${id('CAR')}] .wc p`).allInnerTexts()).every(t => /(Wed|Thu) \d+:\d\d/.test(t))) } },
   { id: 'models', part: 'What the plan said was wrong', says: 'The market gap leads, and the models wait behind a tap', tickets: ['lead'], is: 'made',
-    open: { now: THURSDAY, view: 'cfb' }, shot: `#g${id('UNC')}`, broken: ['index.html', "<summary>Injuries, models, form and takes</summary>", "</details><details open><summary>Injuries, models, form and takes</summary>"],
+    open: { now: THURSDAY, view: 'cfb' }, shot: `#g${id('UNC')}`, broken: ['index.html', "<summary>Injuries, models, form and calls</summary>", "</details><details open><summary>Injuries, models, form and calls</summary>"],
     see: async b => { const g = `#g${id('UNC')}`; await b.tap(`${g} .row`); const body = await b.text(`${g} .body`); return /Half a point better than the market/.test(body) && body.indexOf('Half a point') < body.indexOf('Sportsbooks') && !await b.page.locator(`${g} .ml`).isVisible() } },
 
   // --- Words and rules
-  { id: 'words', part: 'Words and rules', says: 'Ten words, each with one meaning', tickets: ['words'], is: 'partly', note: '\u201cTake\u201d went the other way. The plan used it for what a writer or model says. The glossary now uses it for making a side your pick, while the game detail still says \u201ctakes\u201d for the writers.',
-    see: () => ['Slate', 'Number', 'Market', 'Gap', 'Lean', 'Pick', 'Entry', 'Legal card', 'Take', 'Grade'].every(w => read('GLOSSARY.md').includes(`**${w}**`)) && /GLOSSARY\.md/.test(read('AGENTS.md')) && read('AGENTS.md').split('\n').length < 100,
-    gap: () => !/form and takes/.test(read('index.html')) || /\*\*Take\*\*: [^\n]*(writer|model)/.test(read('GLOSSARY.md')) },
+  { id: 'words', part: 'Words and rules', says: 'Eleven words, each with one meaning', tickets: ['words'], is: 'made',
+    see: () => ['Slate', 'Number', 'Market', 'Gap', 'Lean', 'Pick', 'Entry', 'Legal card', 'Take', 'Call', 'Grade'].every(w => read('GLOSSARY.md').includes(`**${w}**`)) && /GLOSSARY\.md/.test(read('AGENTS.md')) && read('AGENTS.md').split('\n').length < 100 && !/form and takes/.test(read('index.html')) },
   { id: 'ten', part: 'Words and rules', says: 'A card is done only at exactly ten, in one of the three mixes, and never goes over', tickets: ['units', 'mix', 'bigger'], is: 'made',
     open: { now: THURSDAY, save: ten, view: 'card' }, shot: '.meter', broken: ['rules.js', '[2, 2, 1, 1, 1, 1, 1, 1]', '[2, 2, 2, 1, 1, 1, 1]'],
     see: async b => { const full = await b.text('.meter'), big = `${line('KC')} [data-u="3"]`; const shut = await b.page.locator(big).getAttribute('aria-disabled') == 'true'; await settle(b.page); await b.page.locator(big).click({ force: true }); return /10 of 10.*Your card is legal/.test(full) && shut && /10 of 10/.test(await b.text('.meter')) && [[2, 2, 1, 1, 1, 1, 1, 1], [3, 2, 1, 1, 1, 1, 1], [5, 1, 1, 1, 1, 1]].every(m => Rules.card(m).state == 'complete') && [[3, 3, 2, 2], Array(10).fill(1)].every(m => Rules.card(m).state != 'complete') } },
@@ -93,7 +91,7 @@ const PROMISES = [
     open: { now: THURSDAY, save: pick('CAR', 2) }, shot: '#list', broken: ['index.html', "?'card':'watch'", "?'card':'card'"],
     see: async b => await b.page.evaluate(() => f) == 'watch' && (await b.text()).indexOf('Panthers') < (await b.text()).indexOf('Eagles') },
   { id: 'opens-live', part: 'The places', says: 'It opens on Live while one of your games is on, and on Review after your last one', tickets: ['tabs'], is: 'made',
-    open: { now: PLAYING, save: entry('CAR', 2), feeds: { scores: { CAR: [10, 7, 'Q2', '1:10'] } } }, shot: '#list', shotFirst: true, broken: ['index.html', "==2)?'review'", "==2)?'card'"],
+    open: { now: PLAYING, save: entry('CAR', 2), feeds: { scores: { CAR: [10, 7, 'Q2', '1:10'] } } }, shot: '#list', shotFirst: true, broken: ['index.html', "L.every(over)?'review'", "L.every(over)?'card'"],
     see: async b => { const live = await b.page.evaluate(() => f); await b.snap('#list'); b.feeds.scores.CAR = [24, 10]; await b.pass(10000); await b.load(); return live == 'live' && await b.page.evaluate(() => f) == 'review' } },
   { id: 'links', part: 'The places', says: 'Every place and game has its own link, and Back works', tickets: ['link'], is: 'made',
     open: { now: THURSDAY, link: '#find/nfl/CAR-PIT' }, shot: `#g${id('CAR')} .row`, broken: ['index.html', 'function readLink(){', 'function readLink(){return null;'],
@@ -112,10 +110,9 @@ const PROMISES = [
   { id: 'one-thing', part: 'Card', says: 'One headline says what to do next', tickets: ['headline'], is: 'made',
     open: { now: '2026-12-27T17:20:00Z', save: { ...pick('CAR', 2), ...pick('UNC', 1) }, view: 'card' }, shot: '.hl', broken: ['rules.js', "return 'hour'", "return 'ten'"],
     see: async b => await b.page.locator('.hl').count() == 1 && await b.page.locator('.hl .go').count() == 1 && /Panthers isn't in on Splash|Panthers aren't in on Splash/.test(await b.text('.hl')) },
-  { id: 'in-view', part: 'Card', says: 'Units left and the next kickoff stay in view while you choose', tickets: ['warn'], is: 'partly', note: 'Both are at the top of Card, and neither stays put. Scroll down on a phone and they\u2019re gone.',
+  { id: 'in-view', part: 'Card', says: 'Units left and the next kickoff stay in view while you choose', tickets: ['warn'], is: 'made',
     open: { now: THURSDAY, save: pick('CAR', 2), view: 'card' }, shot: null, shotFirst: true, broken: ['index.html', "`Put ${nameOf", "`Get ${nameOf"],
-    see: async b => { const top = await b.text('#next'), units = await b.text('.meter'); await b.page.evaluate(() => scrollTo(0, 900)); await b.snap(null); return /Put Panthers in within/.test(top) && /8 units left/.test(units) },
-    gap: async b => await b.inView('#next') && await b.inView('.meter') },
+    see: async b => { const top = await b.text('#next'), units = await b.text('.meter'); await b.page.evaluate(() => scrollTo(0, 900)); await b.page.waitForFunction(() => !document.querySelector('#stay').matches('.off')); await b.snap(null); return /Put Panthers in within/.test(top) && /8 units left/.test(units) && await b.inView('#stay') && /2 of 10 units Put Panthers in within/.test(await b.text('#stay')) } },
 
   { id: 'danger', part: 'Live', says: 'Your entries come first, with the closest to flipping on top', tickets: ['danger', 'order'], is: 'made',
     open: { now: PLAYING, save: { ...entry('ATL', 1), ...entry('CAR', 2), ...pick('NO', 1) }, feeds: { scores: { CAR: [10, 7, 'Q2', '1:10'], TB: [3, 17, 'Q2', '2:00'], ARI: [0, 1, 'Q2', '4:02'] } }, view: 'live' }, shot: '#list', broken: ['index.html', 'mine?s?.m==null?99:Math.abs(s.m):0', 'mine?s?.m==null?99:-Math.abs(s.m):0'],
@@ -148,10 +145,14 @@ const PROMISES = [
     see: async b => { await b.tap('[data-span=season]'); await b.page.waitForSelector('.ssn'); const t = await b.text(); return /You 1-2 1 2 of 3/.test(t) && /The board \d-\d/.test(t) && /too few to judge/.test(t) && /only on this device/.test(t) } },
 
   // --- Shared parts
-  { id: 'parts', part: 'Shared parts', says: 'Five shared parts, each drawn the same way in every place', tickets: [], is: 'partly', note: 'All five exist and read well empty. Card uses all of them. Live, Review and Watch still draw a pick their own way.',
-    open: { now: THURSDAY, save: pick('CAR', 2), view: 'card' }, shot: '.hl', broken: ['parts.js', 'No pick yet', ''],
-    see: async b => await b.page.evaluate(() => /No pick yet/.test(Parts.tile()) && /no line/.test(Parts.gap()) && /No price yet/.test(Parts.price()) && /0<small> of 10/.test(Parts.meter()) && /Every game has closed/.test(Parts.kickoff())),
-    gap: async b => { for (const v of ['watch', 'live', 'review']) { await b.go(v); if (!await b.page.locator('#list .pt').count()) return false } return true } },
+  { id: 'parts', part: 'Shared parts', says: 'Five shared parts, each drawn the same way in every place', tickets: [], is: 'made',
+    open: { now: PLAYING, save: { ...entry('CAR', 2), ...pick('KC', 1) }, view: 'card' }, shot: '.hl', broken: ['parts.js', 'No pick yet', ''],
+    see: async b => {
+      const empty = await b.page.evaluate(() => /No pick yet/.test(Parts.tile()) && /no line/.test(Parts.gap()) && /No price yet/.test(Parts.price()) && /0<small> of 10/.test(Parts.meter()) && /Every game has closed/.test(Parts.kickoff()));
+      // One change to the shared tile has to show up in all four places.
+      await b.page.evaluate(() => { const was = Parts.tile; Parts.tile = o => was({ ...o, name: 'One change' }) });
+      for (const v of ['card', 'watch', 'live', 'review']) { await b.go(v); await b.page.evaluate(() => draw()); if (!/One change/.test(await b.text())) return false }
+      return empty } },
 
   // --- The small fixes
   { id: 'narrow', part: 'Small fixes', says: 'Nothing scrolls sideways on a 320-wide phone', tickets: ['narrow'], is: 'made',

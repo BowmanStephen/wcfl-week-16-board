@@ -38,13 +38,8 @@ Any game can also be open or shut, and more than one can be open. An open game k
 - **Open a game.** The address becomes that game's link, so Back and refresh return to it.
 - **Follow a link.** If the filter in the link no longer holds that game, it opens in All. A link to a game that isn't there opens the usual start page.
 - **Lines move.** Prices change in place. A game doesn't change places while you're touching the list.
-- **A feed stops.** The last price stays, with its time.
-- **Kickoff.** The game leaves Edges and Live markets. In the other filters it moves up to Playing.
-
-## What breaks
-
-1. **The game you're reading disappears at kickoff.** On Edges, an open game drops off the page, you land back at the top, and the keyboard loses its place. NFL and All hold still. Ticket 56.
-2. **Live markets names a split that isn't there.** With no Kalshi prices, it says a game "splits the exchanges most" and then "Kalshi has no price". Week 17 looks like this until the relay is deployed. An old Kalshi price also has no time beside it there, though sportsbooks do. Ticket 57.
+- **A feed stops.** The last price stays, with its time. Live markets names a split only when both exchanges have a price.
+- **Kickoff.** The game leaves Edges and Live markets. One you have open on Edges stays where it is, closed, until you close it or leave. In the other filters it moves up to Playing.
 
 ## Not a state here
 
