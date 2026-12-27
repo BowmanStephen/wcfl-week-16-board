@@ -8,7 +8,19 @@ Give it a wrong case and watch it fail. `node tests/record.js` does this on ever
 
 ## 2. Run the tests
 
-`npm test`, then `npm run practice`. Look at the pictures from `node tests/states.js` in light and with `--dark`.
+`npm test` runs everything: lint, types, unit tests, the page rules, every browser test and the practice Sunday. If something fails it prints the command that runs only that again. Look at the pictures from `node tests/states.js` in light and with `--dark`.
+
+GitHub runs the same on every pull request and reports it as "All checks passed".
+
+The page rules in `tests/guards/rules.js` are true of any version of the board: no text overflows, a second tap never touches another pick, every price says how old it is. They find things by their words and by what's saved, not by class names, and fail if they find nothing to look at. A rule that fails on a planned change needs a look at the change first, then at the rule.
+
+**Fixing a bug?** Take the first of these that would have caught it:
+
+1. A type in `tests/static/board.d.ts`, or a lint rule in `eslint.config.mjs`.
+2. A line in the page rule it breaks, worded so it would catch the next bug like it.
+3. A test of its own.
+
+Then add it to `tests/replay/bugs.js` with the commits before and after the fix. `node tests/replay/run.js` runs today's rules on those old boards and says which bugs they'd have stopped. Give it words from a bug's name to run only that one.
 
 `node tests/plan.js` checks everything the first plan and its 47 tickets promised, one check each. It also lists what's missing or only partly there, and fails if one of those gets built and the list isn't updated. `node tests/plan.js --break` breaks a copy of the board for each promise and fails if a check doesn't notice.
 

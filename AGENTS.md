@@ -28,6 +28,8 @@ One static page, `index.html`, served by GitHub Pages from `main`. There's no bu
 ## Run it
 
 - `npm start`, then http://localhost:8016. It won't open straight from disk.
-- `npm install` once, then `npm test`. `npm run practice` plays a made-up Sunday; if a tile or the record reads differently, update `tests/practice/moments.js`.
+- `npm install` once, then `npm test`, which runs every check there is. `npm test -- lint types` runs only the ones you name. If a tile or the record reads differently, update `tests/practice/moments.js`.
+- Read and change saved picks only through `readPick`, `setPick` and `dropPick`. Lint and types enforce it.
+- Fixing a bug? Add the check that would have caught it, in the order [docs/check.md](docs/check.md) gives.
 - In a browser test, stop the clock with `page.clock.install({time})` before `goto`, because most bugs show up near a kickoff. After a press, wait with `settle` from `tests/serve.js`: Card ignores presses for a moment after things move.
 - Look at 390 and 1280 wide, in light and dark.

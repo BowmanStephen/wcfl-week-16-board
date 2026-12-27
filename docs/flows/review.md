@@ -53,4 +53,4 @@ Under both, one line says whether your picks are shared between devices. Those s
 
 ## What breaks
 
-1. **The season doesn't say when your own game has no score.** It counts the games the board leaned on, and leaves out an entry of yours on any other game. Ticket 61.
+Nothing known right now.
