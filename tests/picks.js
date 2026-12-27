@@ -1,7 +1,7 @@
 // My picks, by hand: take a side, change it, remove it, and what stays true at kickoff, after a refresh and in another tab.
 // Run: node tests/picks.js            add a folder to save screenshots there
 const { chromium } = require('playwright');
-const { Moments: { THURSDAY, PLAYING, OVER }, week, id, number, entry, pick, final, line, open } = require('./open.js');
+const { Moments: { THURSDAY, SUNDAY, PLAYING, OVER }, week, id, number, entry, pick, final, kickoff, line, open } = require('./open.js');
 
 const shots = process.argv[2];
 let failed = 0;
@@ -28,7 +28,7 @@ const TESTS = {
 
   async 'change a pick'(browser) {
     const b = await open(browser, { now: THURSDAY, save: card });
-    await edit(b, 'CAR'); await b.tap(`${line('CAR')} [data-u="3"]`); ok('a new size', (await moreOf(b, 'CAR')).units == 3 && /7 units open 3 units left/.test(await b.text()), await b.text());
+    await edit(b, 'CAR'); await b.tap(`${line('CAR')} [data-u="3"]`); ok('a new size', (await moreOf(b, 'CAR')).units == 3 && /7 of 10 7 to come 3 units left/.test(await b.text()), await b.text());
     ok('every size that keeps you at ten is on', await b.page.locator(`${line('CAR')} [data-u="5"]`).isEnabled() && (await edit(b, 'KC'), await b.page.locator(`${line('KC')} [data-u="5"]`).isEnabled()), await b.text());
     await b.tap(`${line('CAR')} [data-u="5"]`); ok('and then there is no room for more on the others', !await b.page.locator(`${line('KC')} [data-u="5"]`).isEnabled() && await b.page.locator(`${line('KC')} [data-u="3"]`).isEnabled());
     await b.tap(`${line('CAR')} [data-x=num][data-u="0.5"]`); ok('half a point on your number', (await moreOf(b, 'CAR')).number == -2 && /Panthers −2 /.test(await b.text(line('CAR'))), await b.text(line('CAR')));
@@ -50,7 +50,7 @@ const TESTS = {
   },
 
   async 'a second tap after Add a pick'(browser) {
-    const b = await open(browser, { now: THURSDAY, save: card }), add = await b.page.locator('[data-f=all]').boundingBox(), x = add.x + 20, y = add.y + 10;
+    const b = await open(browser, { now: THURSDAY, save: card }), add = await (await b.page.locator('[data-f=all]').scrollIntoViewIfNeeded(), b.page.locator('[data-f=all]')).boundingBox(), x = add.x + 20, y = add.y + 10;
     const picks = async () => Object.keys(await b.saved()).filter(k => k.startsWith('pick:')).length;
     await b.page.mouse.click(x, y);
     // Put a side exactly under the finger, and tap again after the usual wait is over. A redraw moves it away, so do it each time.
@@ -71,11 +71,34 @@ const TESTS = {
 
   async 'units'(browser) {
     const feeds = { scores: { CAR: [10, 7, 'Q2', '1:10'] } }, b = await open(browser, { now: PLAYING, save: { ...card, ...final('SDSU', 25, 47) }, feeds });
-    ok('open and won, with what is left', /^5 units open 1 won 4 units left to use/.test(await b.text('.sum')), await b.text('.sum'));
+    ok('open and won, with what is left', /^You 1-0 The board 1-0 6 of 10 1 won 2 live 3 to come 4 units left to use/.test(await b.text('.sum')), await b.text('.sum'));
     ok('a live one says if it covers', /CAR 10, PIT 7.*Covering by 0\.5/.test(await b.text(line('CAR'))), await b.text(line('CAR'))); await b.close();
     const o = await open(browser, { now: OVER, save: { ...card, ...final('SDSU', 25, 47), ...final('CAR', 20, 18), ...final('TEN', 21, 24), ...final('SF', 20, 17) } });
-    ok('settled: won, lost and pushed', /^0 units open 3 won 2 lost 1 pushed/.test(await o.text('.sum')), await o.text('.sum'));
+    ok('settled: won, lost and pushed', /^You 2-1-1 The board 2-1-1 6 of 10 3 won 2 lost 1 pushed/.test(await o.text('.sum')), await o.text('.sum'));
     await o.tap('[data-f=review]'); await o.tap('.bk'); ok('Review and back', await o.page.evaluate(() => f) == 'card'); await o.close();
+  },
+
+  async 'what the market says'(browser) {
+    const b = await open(browser, { now: SUNDAY, save: { ...entry('CAR', 2), ...entry('KC', 2, '', 2.5) }, feeds: { home: { PIT: 2.5 } } });
+    ok('a pick says how it stands with the market', /Same number as the market −2\.5 Market/.test(await b.text(line('CAR'))), await b.text(line('CAR')));
+    const at = await b.text(line('KC')), chance = n => b.page.evaluate(([i, n]) => [pc(pmCover(byId(i), 'KC', n)), pc(pmCover(byId(i), 'KC'))], [id('KC'), n]), [mine, splash] = await chance(2.5);
+    ok('the chances are at your number, not Splash\u2019s', mine != splash && at.includes(`${mine} Polymarket`) && !at.includes(splash), [at, mine, splash]);
+    ok('and there is none from the books at a number they were not asked about', /– Books/.test(at) && /Half a point worse than the market/.test(at), at);
+    await b.tap(`${line('CAR')} .who2`); await b.tap(`${line('CAR')} [data-u="-0.5"]`); await b.tap(`${line('CAR')} [data-u="-0.5"]`);
+    ok('changing your number changes the gap', /1 point worse than the market/.test(await b.text(line('CAR'))), await b.text(line('CAR')));
+    ok('prices that are live need no time on the pick', !/(Market|Books|Polymarket), /.test(await b.text()) && /Polymarket live.*Sportsbooks live/.test(await b.text('#feeds')), await b.text('#feeds'));
+    b.feeds.down = true; await b.pass(4 * 60e3);
+    ok('and say when they are from once the feeds stop', /Books, Sun \d+:\d\d PM/.test(await b.text(line('KC'))) && !/live/.test(await b.text('#feeds')), [await b.text(line('KC')), await b.text('#feeds')]);
+    await b.close();
+  },
+
+  async 'live prices leave your picks alone'(browser) {
+    // What the plain board saved, loaded by this one through kickoff and into the game.
+    const save = { ...card, ...final('SDSU', 25, 47), ...kickoff('CAR', .54) }, feeds = { scores: {} }, b = await open(browser, { now: '2026-12-27T18:01:00Z', save, feeds });
+    const picks = async () => { const s = await b.saved(); return JSON.stringify(Object.keys(save).sort().map(k => [k, s[k]])) }, was = JSON.stringify(Object.keys(save).sort().map(k => [k, save[k]]));
+    ok('nothing saved changes when it loads after kickoff', await picks() == was, [await picks(), was]);
+    feeds.scores.CAR = [10, 7, 'Q2', '1:10']; await b.pass(60e3); await b.load();
+    ok('or during the game, and after a refresh', await picks() == was && /Covering by 0\.5.*Chance to cover now/.test(await b.text(line('CAR'))), [await picks(), await b.text(line('CAR'))]); await b.close();
   },
 
   async 'older and damaged saves'(browser) {

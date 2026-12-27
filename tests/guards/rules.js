@@ -458,14 +458,15 @@ const rules = {
         const scores = Object.fromEntries(week.games.filter(started).map((g, i) => [g.h.ab, [(i * 7) % 31, (i * 13) % 34, over(g)]]));
         const b = await open({ time, picks, feed: newFeed({ scores }) }); await b.pass(12000); await b.view((await b.views()).find(isMine));
         const text = squash(await b.text('main')), at = `${time.slice(5, 16)}, ${Object.entries(picks).map(x => x.join(' ')).join(', ') || 'no picks'}`; saw(1);
-        const L = Object.entries(picks).map(([ab, u]) => { const g = game(ab), s = scores[g.h.ab], m = s && (g.h.ab == ab ? s[1] - s[0] : s[0] - s[1]) + numberFor(ab); return { ab, g, u: u || 0, end: !over(g) ? 'open' : m > 0 ? 'won' : m < 0 ? 'lost' : 'pushed' } });
+        const L = Object.entries(picks).map(([ab, u]) => { const g = game(ab), s = scores[g.h.ab], m = s && (g.h.ab == ab ? s[1] - s[0] : s[0] - s[1]) + numberFor(ab); return { ab, g, u: u || 0, end: !started(g) ? 'to come' : !over(g) ? 'live' : m > 0 ? 'won' : m < 0 ? 'lost' : 'pushed' } });
         const used = L.reduce((n, p) => n + p.u, 0), sum = k => L.filter(p => p.end == k).reduce((n, p) => n + p.u, 0), shown = k => +(new RegExp(`(\\d+)(?: units?)? ${k}\\b`).exec(text)?.[1] ?? 0);
-        for (const k of ['open', 'won', 'lost', 'pushed']) if (L.length && shown(k) != sum(k)) say("The units at the top don't add up", `${at}: ${shown(k)} ${k}, and it should be ${sum(k)}`);
+        for (const k of ['to come', 'live', 'won', 'lost', 'pushed']) if (L.length && shown(k) != sum(k)) say("The units at the top don't add up", `${at}: ${shown(k)} ${k}, and it should be ${sum(k)}`);
         const left = +(/(\d+) units? left to use/.exec(text)?.[1] ?? 0), extra = +(/(\d+) units? over ten/.exec(text)?.[1] ?? 0);
         if (L.length && (left != Math.max(0, 10 - used) || extra != Math.max(0, used - 10))) say('It is wrong about the units left', `${at}: ${left} left, ${extra} over, with ${used} used`);
+        if (L.length && !new RegExp(`\\b${used} of 10\\b`).test(text)) say('The meter counts wrong', `${at}: ${used} used`);
         if (/legal mix/.test(text) != (used == 10 && !MIXES.includes(String(L.map(p => p.u).filter(Boolean).sort((a, b) => b - a))))) say('It is wrong about whether the mix is legal', at);
         const lines = await b.page.locator('#list li').count(); if (lines != L.length) say('A pick is missing, or something else is listed with them', `${at}: ${lines} lines for ${L.length} picks`);
-        const other = /.{0,30}\b(lean|leans|edge|to cover|Polymarket|Kalshi|market)\b.{0,20}/i.exec(text); if (other) say("The board's own opinion is on My picks", `${at}: "${other[0]}"`);
+        const other = /.{0,30}\b(leans?|edges?)\b.{0,20}/i.exec(text); if (other) say("The board's own opinion is on My picks", `${at}: "${other[0]}"`);
         await b.close();
       }
     });

@@ -1,4 +1,4 @@
-// My picks: what you have on Splash, one line each, and how it's going. Nothing the board thinks belongs here.
+// My picks: what you have on Splash, how it's going, and what the market says about each one. The board's leans don't belong here, only its record.
 // A pick counts from the moment you make it. The words are in GLOSSARY.md, and the rules it follows are in rules.js.
 // index.html loads this before its own script, so nothing here may touch the page or the games until it is called.
 
@@ -31,21 +31,36 @@ function editor(g, p) {
 <div class="acts"><button class="lk" data-jump="${g.id}">See the game</button><button class="lk" data-x="drop" data-i="${g.id}">Remove ${nm}</button></div></div>`;
 }
 
+// What the market says about an open pick, at your number. A source's time shows here only when it isn't the one at the foot of the page.
+function facts(g, p) {
+  const t = p.side, n = homeNumber(g, p), market = t == g.h.ab ? g.mk : -g.mk, x = p.number - market, foot = feeds();
+  const cell = (name, value, age) => `<p><b class="v">${value}</b><small>${name}${age && !foot.includes(age) ? `, ${age}` : ''}</small></p>`;
+  const chance = v => v == null ? '–' : pc(v);
+  return `<div class="fx"><p class="fg"><b>${gapWords(x)}</b>${Parts.gapBar(x)}</p><div class="fc">${cell('Market', sg(market), bookAt(g))}${cell('Books', chance(n == g.cs ? bookCover(g, t) : null), bookAt(g))}${cell('Polymarket', chance(pmCover(g, t, n)), pmAge(g))}${X[g.id].k ? cell('Kalshi', chance(preKx(g, t, n)), kxAge(g)) : ''}</div></div>`;
+}
+
 // One pick. Before kickoff the line opens to change it. After that it goes to the game.
-function pickLine({ g, p, s }) {
+function pickLine({ g, p, s, stage }) {
   const shut = shutAt(g), on = !shut && editing.has(g.id), units = p.units ? Parts.count(p.units) : shut ? 'No units' : 'Set units';
   const how = shut && (s || g.off) ? resultMark(g, standing(g, p.side, p.number)) : '';
   const note = s && !g.off ? `${g.a.ab} ${s.a}, ${g.h.ab} ${s.h}${s.end ? '' : `, ${clock(s)}`}` : `${where(g, p.side)}, ${shut && !g.off ? 'started, no score yet' : short(g.t)}`;
-  return `<li class="li" data-d="s${g.id}" style="${tone(p.side)}"><button class="who2" ${shut ? `data-jump="${g.id}"` : `data-x="edit" data-i="${g.id}" aria-expanded="${on}"`}>${disc(team(g, p.side))}<span class="tx"><b>${nameOf(g, p.side)} <span class="wide">${sg(p.number)}</span></b><small>${E(note)}</small>${how}</span><b class="un">${units}</b></button>${on ? editor(g, p) : ''}</li>`;
+  const now = stage == 'live' ? coverNow(g, p.side, homeNumber(g, p)) : '';
+  return `<li class="li" data-d="s${g.id}" style="${tone(p.side)}"><button class="who2" ${shut ? `data-jump="${g.id}"` : `data-x="edit" data-i="${g.id}" aria-expanded="${on}"`}>${disc(team(g, p.side))}<span class="tx"><b>${nameOf(g, p.side)} <span class="wide">${sg(p.number)}</span></b><small>${E(note)}</small>${how}</span><b class="un">${units}</b></button>${on ? editor(g, p) : ''}${shut ? now && `<p class="fx sm">${now}</p>` : facts(g, p)}</li>`;
 }
 
-// Units first, the way Splash shows them: what's open, then what has settled.
+// Your picks only. The board's record counts its leans, whichever of them you took.
+const yourRecord = L => Rules.record(L.filter(x => x.stage == 'graded').map(x => ({ state: x.state, units: x.p.units })));
+
+// Your record beside the board's, then your ten units: what's settled first, then what's playing, then what's to come.
 function summary(L) {
-  const sum = is => L.filter(is).reduce((n, x) => n + (x.p.units || 0), 0), used = sum(() => true), open = sum(x => x.stage != 'graded');
-  const parts = [['won', sum(x => x.state == 'won' && x.stage == 'graded')], ['lost', sum(x => x.state == 'lost' && x.stage == 'graded')], ['pushed', sum(x => x.state == 'push')], ['void', sum(x => x.state == 'void')]].filter(x => x[1]);
+  const sum = is => L.filter(is).reduce((n, x) => n + (x.p.units || 0), 0), used = sum(() => true);
+  const parts = [['won', sum(x => x.state == 'won' && x.stage == 'graded')], ['live', sum(x => x.stage == 'live')], ['to come', sum(x => x.stage == 'open')], ['lost', sum(x => x.state == 'lost' && x.stage == 'graded')], ['pushed', sum(x => x.state == 'push' && x.stage == 'graded')], ['void', sum(x => x.state == 'void')]].filter(x => x[1]);
   const { state } = Rules.card(L.map(x => x.p.units).filter(Boolean)), blank = L.filter(x => !x.p.units).length;
   const note = used < 10 ? `${Parts.count(10 - used)} left to use` : used > 10 ? `${Parts.count(used - 10)} over ten` : state != 'complete' ? "Ten units, but these sizes aren't a legal mix" : blank ? 'Ten units used' : '';
-  return `<p class="sum"><span><b class="wide">${open}</b> ${open == 1 ? 'unit' : 'units'} open</span>${parts.map(([n, u]) => `<span><b class="wide">${u}</b> ${n}</span>`).join('')}${note ? `<small>${note}</small>` : ''}</p>`;
+  const record = (who, r) => r.won + r.lost + r.push ? `<span class="one">${who} <b class="wide">${r.won}-${r.lost}${r.push ? `-${r.push}` : ''}</b></span>` : '';
+  const records = record('You', yourRecord(L)) + record('The board', boardRecord()), order = ['graded', 'live', 'open'];
+  const picks = [...L].sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage)).map(x => ({ units: x.p.units, tone: tone(x.p.side) }));
+  return `<section class="sum" data-d="sum">${records ? `<p class="recs">${records}</p>` : ''}${Parts.meter({ picks, says: parts.map(([n, u]) => `<span><b class="wide v">${u}</b> ${n}</span>`).join(' ') })}${note ? `<p class="mu">${note}</p>` : ''}</section>`;
 }
 
 function myPicks() {
