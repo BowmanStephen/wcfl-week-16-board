@@ -8,9 +8,9 @@ The board opens here. The board's record is beside yours, but its leans and edge
 
 | State | What you see | Your one main action | What moves it on |
 |---|---|---|---|
-| No picks yet | "Tap a side in any game and it shows up here" | Add a pick | You take a side |
-| No picks, week over | "No picks this week" | Nothing | Next week |
-| Units left | The meter with room in it, how many are left, and your picks | Add a pick | You take another side, or change a size |
+| No picks yet | "No picks here", and what the page is for. It never asks you to pick | Nothing | A link of picks, or taking a side under Games |
+| Put in from a link | How many picks the link put in, and Undo. If one doesn't fit this week, that nothing changed | Undo, or carry on | Any other press |
+| Units left | The meter with room in it, how many are left, and your picks | Nothing | You take another side, or change a size |
 | Ten used | A full meter, and nothing left to do | Nothing | A kickoff |
 | Ten, not a legal mix | A note that these sizes aren't a legal mix. It doesn't stop you | Change a size | The sizes make a legal mix |
 | Over ten | How many units over. Only a damaged or older save, or two devices, can get here | Make one smaller | Ten or under |
@@ -39,6 +39,7 @@ After kickoff a line can't be changed. Tapping it opens the game.
 
 ## Events
 
+- **Open a link of picks.** `#put=16/PIT+2.5x2,LV-3x1` is Steelers +2.5 for two and Raiders -3 for one in Week 16. It replaces the week's card with the one you have on Splash, even after kickoff. It's all or nothing. The picks stay in the browser, because what follows `#` is never sent. A real card's link is private: never put one in the repo or a pull request.
 - **Take a side.** On any game before its kickoff. It counts from that moment, and there's nothing to confirm. It takes today's number and keeps it when Splash moves.
 - **Change the size.** 1, 2, 3 or 5. A size that would go past ten is grayed out.
 - **Change the number.** Half a point at a time, for when Splash gave you something else.

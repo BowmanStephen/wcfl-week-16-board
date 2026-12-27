@@ -22,8 +22,8 @@ const lastWeek = { 'weeks/index.json': '{"weeks":["15","16"]}', 'weeks/15.json':
 const MAPS = {
   card: {
     'Page states': [
-      ['No picks yet', { now: THURSDAY, view: 'card' }, /^No picks yet Tap a side.*Add a pick$/],
-      ['No picks, week over', { now: OVER, view: 'card' }, /^No picks this week$/],
+      ['No picks yet', { now: THURSDAY, view: 'card' }, /^No picks here The picks you've put in on Splash show here, with how each one is doing\.$/],
+      ['Put in from a link', { now: PLAYING, view: 'card', link: '#put=16/PIT+2.5x2,SF-3.5x2' }, /^2 picks put in from your link\. Undo 4 of 10/],
       ['Units left', { now: THURSDAY, view: 'card', save: entry('CAR', 2) }, /^2 of 10 2 to come 8 units left to use/],
       ['Ten used', { now: THURSDAY, view: 'card', save: tenUnits }, /^10 of 10 10 to come Open/],
       ['Ten, not a legal mix', { now: THURSDAY, view: 'card', save: { ...entry('CAR', 5), ...entry('KC', 5) } }, /Ten units, but these sizes aren't a legal mix/],

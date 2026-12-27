@@ -53,7 +53,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
 
     await open('?week=16');
     ok('an earlier week still opens', await page.textContent('h1') == 'WCFL Week 16 board', await page.textContent('h1'));
-    ok("Week 17's pick isn't in Week 16", /No picks yet/.test(await page.innerText('#list')), await page.innerText('#list'));
+    ok("Week 17's pick isn't in Week 16", /No picks here/.test(await page.innerText('#list')), await page.innerText('#list'));
     await go(page, 'nfl');
     await page.click('[data-s=KC]');
     await open();
