@@ -197,3 +197,10 @@ test('the headline is the most urgent thing that is true', () => {
   assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], missed: 1, minutes: 60 }), 'hour');
   assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], minutes: 61 }), 'ten');
 });
+
+test('a lean switches only when the other side is clearly past even', () => {
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .55), 'CAR');
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .5), 'CAR');
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .495), 'CAR');
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .494), 'PIT');
+});

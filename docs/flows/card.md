@@ -30,7 +30,7 @@ A pick with no size counts as not on the card yet. It has to be sized before it 
 
 | Stage | Means | Can go to |
 |---|---|---|
-| Lean | The board likes a side and you have no pick | Pick. At kickoff it ends, with nothing to record |
+| Lean | The board likes a side and you have no pick. It switches sides if the market turns | Pick. At kickoff it ends, with nothing to record |
 | Pick | You took a side, and it isn't marked in | Lean if you drop it, In, Missed at kickoff |
 | In | It's on Splash and the number is frozen | Pick if you take it back out, Live at kickoff |
 | Live | The game is on | Graded |

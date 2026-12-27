@@ -21,9 +21,9 @@ const PROMISES = [
   { id: 'lean', part: 'A pick\u2019s week', says: 'A lean belongs to the board until you take it, and it comes with a reason', tickets: ['leans'], is: 'made',
     open: { now: THURSDAY, view: 'card' }, shot: `[data-d=n${id('CAR')}]`, shotFirst: true, broken: ['card.js', "pi.state.change(d=>setPick(d,g,newPick(g,b.t)))},", '0},'],
     see: async b => { const row = `[data-d=n${id('CAR')}]`, was = await b.text(); await b.snap(row); const reason = await b.text(row); await b.tap(`${row} [data-x=take]`); return /The board leans/.test(was) && /better than the market/.test(reason) && /Panthers/.test(await b.text(line('CAR'))) } },
-  { id: 'lean-moves', part: 'A pick\u2019s week', says: 'A lean can change with the market', tickets: [], is: 'missing', note: 'Leans are written into the week file on Thursday. When the market swings the other way, the board keeps leaning the old way.',
-    open: { now: THURSDAY, feeds: { home: { PIT: -3 } }, view: 'nfl' }, shot: `#g${id('CAR')}`,
-    see: async b => /past your number on PIT \+2\.5/.test(await b.text(`#g${id('CAR')}`)), gap: async b => !/Lean:? CAR/.test(await b.text(`#g${id('CAR')}`)) },
+  { id: 'lean-moves', part: 'A pick\u2019s week', says: 'A lean can change with the market', tickets: [], is: 'made',
+    open: { now: THURSDAY, feeds: { home: { PIT: -3 } }, view: 'nfl' }, shot: `#g${id('CAR')}`, broken: ['rules.js', 'chance < .495 ? other : side', 'side'],
+    see: async b => /Lean PIT/.test(await b.text(`#g${id('CAR')}`)) },
   { id: 'pick', part: 'A pick\u2019s week', says: 'A pick has your units and your reason, and both are still there after a refresh', tickets: ['save', 'reason', 'units'], is: 'made',
     open: { now: THURSDAY, view: 'nfl' }, shot: line('CAR'), broken: ['card.js', 'size(g,b){', 'size(g,b){return;'],
     see: async b => { await b.tap(`#g${id('CAR')} [data-s=CAR]`); await b.go('card'); await b.tap(`${line('CAR')} [data-u="3"]`); await b.page.locator(`${line('CAR')} [data-r]`).fill('Right side of the 3'); await b.pass(1000); await b.load(); await b.go('card');
