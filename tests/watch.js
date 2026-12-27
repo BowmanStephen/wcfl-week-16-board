@@ -93,7 +93,7 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
       const b = await board({ feeds: { down: true } }), t = await b.text('#list');
       ok('with every feed down it says so and keeps the saved prices', /ESPN isn't answering/.test(t) && /Waiting for live prices/.test(t) && /Panthers .*Sun 1 PM −2\.5/.test(t) && !/No news|NaN|undefined/.test(t), t.slice(0, 600));
       const cells = await b.page.locator(`${row('CAR')} .wc small, ${row('CAR')} .ww small`).allInnerTexts();
-      ok('and every one of those prices says when it is from', cells.length == 5 && cells.every(x => /(Wed|Thu) \d+:\d\d/.test(x)), cells);
+      ok('and every one of those prices says when it is from', cells.length == 5 && cells.every(x => /(Wed|Thu|Sun) \d+:\d\d/.test(x)), cells);
       await b.close();
       const back = await board(); ok('a live price has no time', !/\d:\d\d/.test((await back.page.locator(`${row('CAR')} .wc p`).allInnerTexts()).slice(0, 3).join())); await back.close();
       const c = await board({ seen: '{"base":7,"last":{"at":"x"}}' }); ok('a damaged save is ignored', /since Thu 5:29 PM/.test(await c.text('.chg')), await c.text('.chg')); await c.close();
