@@ -49,7 +49,7 @@ module.exports = [
   { bug: 'A press held through a redraw does something else', before: '9c4b319', fixed: 'acc06b0', rule: 'a press does one thing, to the pick it names', finds: /while you hold/i },
   { bug: 'The keyboard is lost after choosing a size', before: '9c4b319', fixed: 'acc06b0', rule: 'a press does one thing, to the pick it names', finds: /keyboard is gone: .*(size|"[1235]")/i },
   { bug: 'Picks that are in can\'t come out when the card is stuck', before: '9c4b319', fixed: 'acc06b0', rule: 'what the card says is true', finds: /reach ten/i },
-  { bug: 'Nothing warns that no legal card is left', before: 'c52c0cb', fixed: '13b4f72', rule: 'what the card says is true', finds: /no room|Nothing warns/i },
+  { bug: 'A pick that only fits as a 2 loses its last-hour warning', before: 'c52c0cb', fixed: '13b4f72', rule: 'what the card says is true', finds: /no room|Nothing warns/i },
   { bug: 'A button acts on another pick after prices move', before: 'c52c0cb', fixed: '13b4f72', rule: 'a press does one thing, to the pick it names', finds: /while you hold|doesn.t name/i },
   { bug: 'Enter leaves the keyboard on another pick\'s button', before: '3ccd884', fixed: '3f4ed94', rule: 'a press does one thing, to the pick it names', finds: /another pick's button/i },
   { bug: 'Undo loses a size', before: '3ccd884', fixed: '3f4ed94', rule: 'a press does one thing, to the pick it names', finds: /Undo/i },
