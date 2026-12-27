@@ -7,6 +7,7 @@ const { Moments: { THURSDAY, PLAYING, OVER }, week, id, entry, pick, final, kick
 
 // Saturday morning, when Thursday's lines are more than a day old, and Monday before the last three games.
 const LATE = '2026-12-26T12:00:00Z', BEFORE_MONDAY = '2026-12-28T15:00:00Z', g = ab => `#g${id(ab)} .row`, a = ab => `#g${id(ab)}`;
+const off = { 'weeks/16.json': JSON.stringify({ ...week, games: week.games.map(g => (g.id == id('CAR') ? { ...g, off: 'canceled' } : g)) }) };
 const won = (ab, chance) => ({ ...entry(ab, 1), ...(chance && kickoff(ab, chance)) });
 const carWins = final('CAR', 20, 3), carLoses = final('CAR', 3, 20), playing = (a, h, ab = 'CAR') => ({ scores: { [ab]: [a, h, 'Q2', '1:10'] } });
 const even = Object.fromEntries(week.games.map(x => [x.h.ab, x.cs])), moved = { 'weeks/16.json': JSON.stringify({ ...week, games: week.games.map(x => x.id == id('CAR') ? { ...x, cs: 3.5 } : x) }) };
@@ -56,6 +57,7 @@ const MAPS = {
       ['Old score', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7), cut: 3, at: a('CAR') }, /CAR 10, PIT 7.*Score from 2:\d\d PM ET$/],
       ['Missed, playing', { now: PLAYING, view: 'live', save: pick('CAR', 2), feeds: playing(10, 7), at: a('CAR') }, /Missed .*Covering by/],
       ['Final', { now: PLAYING, view: 'live', save: { ...entry('CAR', 2), ...carWins }, at: g('CAR') }, /CAR 20, PIT 3 Your CAR −2\.5 Won/],
+      ['Called off', { now: PLAYING, view: 'live', files: off, at: g('CAR') }, /CAR at PIT Canceled/],
       ['Over, no score', { now: OVER, view: 'live', at: g('CAR') }, /CAR at PIT No score/],
     ],
   },
@@ -67,6 +69,7 @@ const MAPS = {
       ['Partly finished', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins, ...entry('KC', 1) } }, /1 of 1 number was better.*You went 1-0.*1 entry is still to finish/],
       ['Finished', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins, ...won('NYJ', .55), ...final('NE', 3, 30), ...won('TEN', .45), ...final('TEN', 3, 30) } }, /2 of 3 numbers were better than even at kickoff\. You went 2-1.*Good numbers, and they got home/],
       ['Finished, no kickoff prices', { now: OVER, view: 'review', save: { ...won('CAR'), ...carWins } }, /1 unit won\. You went 1-0.*only the result to go on/],
+      ['Only void', { now: OVER, view: 'review', save: entry('CAR', 2), files: off }, /Nothing to grade\. Your entry was called off/],
       ['Only pushes', { now: OVER, view: 'review', save: { ...won('ATL', .52), ...final('TB', 20, 17) } }, /You went 0-0-1(?!.*Saves as you type)/],
     ],
     "One entry's groups": [
@@ -76,6 +79,7 @@ const MAPS = {
       ['Wrong', { now: OVER, view: 'review', save: { ...won('CAR', .45), ...carLoses }, at: '.rvs' }, /Wrong.*Lost by 19\.5/],
       ['Push', { now: OVER, view: 'review', save: { ...won('ATL', .52), ...final('TB', 20, 17) }, at: '.rvs' }, /Push 1.*Falcons .*\+3 1 unit Push/],
       ['No kickoff price', { now: OVER, view: 'review', save: { ...won('CAR'), ...carWins }, at: '.rvs' }, /^No kickoff price 1/],
+      ['Void', { now: OVER, view: 'review', save: entry('CAR', 2), files: off, at: '.rvs' }, /^Void 1.*Panthers .*Canceled/],
       ['Still to finish', { now: OVER, view: 'review', save: won('CAR', .55), at: '.rvs' }, /Still to finish 1.*No score yet/],
       ['Missed', { now: OVER, view: 'review', save: pick('CAR', 1), at: '.rvs' }, /Missed 1.*Not marked in/],
     ],

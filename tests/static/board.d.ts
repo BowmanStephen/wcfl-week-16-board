@@ -3,7 +3,10 @@
 interface Team { ab: string; nm: string; logo: string; su: string; all: string; l5: string; avg: number; last: { d: string; op: string; ha: string; n: boolean; sp: number; pf: number; pa: number; m: number; r: string }[] }
 /** One game in weeks/<week>.json. Every spread is the home team's. */
 interface Game {
-  id: string; lg: 'NFL' | 'CFB'; t: string; bowl: string; ven: string; city: string; h: Team; a: Team;
+  id: string; lg: 'NFL' | 'CFB'; t: string;
+  /** Set when the game won't count: canceled, or moved outside the contest's week. */
+  off?: 'canceled' | 'postponed';
+  bowl: string; ven: string; city: string; h: Team; a: Team;
   /** The contest's number for the home side, and what it was on another site. */
   cs: number; ms: number; ho: number; ao: number; tot: number; hml: number; aml: number; open: string;
   /** The side the board leans to and its chance to cover, then the board's own pick if it has one. */

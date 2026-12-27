@@ -19,7 +19,7 @@ let movedAt=0;      // when a tap last moved the lines around
 
 const byId=id=>D.games.find(g=>g.id==id),nameOf=(g,s)=>E(team(g,s).nm),list=L=>L.join(', ').replace(/, ([^,]*)$/,' and $1');
 const unitsOf=n=>n+(n==1?' unit':' units');
-const stageOf=g=>Rules.stage(myPick(g),{started:shutAt(g),final:!!scoreOf(g)?.end});
+const stageOf=g=>Rules.stage(myPick(g),{started:shutAt(g),final:!!scoreOf(g)?.end,off:!!g.off});
 const mine=()=>D.games.filter(g=>myPick(g)),missed=()=>mine().filter(g=>stageOf(g)=='missed');
 // A missed pick never went in, so its units are free again.
 const onCard=()=>mine().filter(g=>stageOf(g)!='missed');
@@ -54,8 +54,8 @@ const openLeans=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&startSize(
 
 const roomyLean=()=>D.games.filter(g=>g.card&&!shutAt(g)&&!myPick(g)&&roomFor(g)).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t))[0];
 
-// Missed picks you haven't said anything about yet.
-const unanswered=()=>missed().filter(g=>!myPick(g).forgot);
+// Missed picks you haven't said anything about yet. One whose game was called off can't win or lose, so it isn't worth asking about.
+const unanswered=()=>missed().filter(g=>!myPick(g).forgot&&!g.off);
 // What the rules need to know about the card. The picks that can still change are listed with the board's biggest leans first, so those are the ones a fix makes bigger.
 const byLean=(a,b)=>(b.card?.u||0)-(a.card?.u||0)||edge(b,myPick(b).side,-b.mk)-edge(a,myPick(a).side,-a.mk);
 const movable=()=>readyToMark().sort(byLean);
@@ -149,9 +149,9 @@ const reason=(g,p,at='r')=>shutAt(g)?p.reason?`<p class="rs">${E(p.reason)}</p>`
 // One line of the slip. It takes a size and a reason until it's in, then holds your number, then shows the score.
 function slipLine(g){const p=myPick(g),went=isIn(g),shut=shutAt(g),edit=canEdit(g),s=shut&&standing(g,p.side,p.number),nm=nameOf(g,p.side);
 const button=edit?`<button class="inb${went?' on':''}" data-x="${went?'out':'in'}" data-i="${g.id}" data-t="${p.side}" aria-label="${went?`In. Take ${nm} back out`:p.units?`It's in: mark ${nm} in on Splash`:roomFor(g)?`Pick a size for ${nm} first`:`No room for ${nm}`}" ${went||p.units?'':'disabled'}>${went?'✓ In':p.units?"It's in":roomFor(g)?'Pick a size':'No room'}</button>`:'';
-return `<li class="li${flash==g.id?' flash':''}${shut?' sh':''}" data-d="s${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${yours(g,p.side)}</span></b><small>${E(where(g,p.side))}, ${shut?s?`${s.a}\u2011${s.h}, ${clock(s)}`:'started':short(g.t)}${g.card&&leanOf(g)!=p.side?`. The board leans ${leanOf(g)}`:''}</small></span></button>
+return `<li class="li${flash==g.id?' flash':''}${shut?' sh':''}" data-d="s${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${yours(g,p.side)}</span></b><small>${E(where(g,p.side))}, ${g.off?'units stay used':shut?s?`${s.a}\u2011${s.h}, ${clock(s)}`:'started':short(g.t)}${g.card&&leanOf(g)!=p.side?`. The board leans ${leanOf(g)}`:''}</small></span></button>
 ${shut?resultMark(g,s):''}${edit?went?p.units?nudge(g,p):sizer(g,p):sizer(g,p):`<span class="lu">${p.units?unitsOf(p.units):'No size'}</span>`}${button}${reason(g,p)}${edit&&!went?`<button class="dx" data-x="drop" data-i="${g.id}" aria-label="Drop ${nm}">×</button>`:''}${edit&&!went?noRoom(g):''}</li>`}
-function missLine(g){const p=myPick(g),nm=nameOf(g,p.side),room=canBeIn(g);return `<li class="li ms1" data-d="m${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${line(g,p.side)}</span></b><small>${E(where(g,p.side))}. ${myPick(g).forgot?'You forgot it':'Not marked in at kickoff'}${p.units?`, ${unitsOf(p.units)} back`:''}</small></span></button>${act('was','It was in',g,`class="inb gh" aria-label="It was in: ${nm}" ${room?'':'disabled'}`)}</li>`}
+function missLine(g){const p=myPick(g),nm=nameOf(g,p.side),room=canBeIn(g);return `<li class="li ms1" data-d="m${g.id}" tabindex="-1" style="${tone(p.side)}"><button class="who2" data-jump="${g.id}">${disc(team(g,p.side))}<span><b>${nm} <span class="wide">${line(g,p.side)}</span></b><small>${E(where(g,p.side))}. ${g.off?`${OFF[g.off]} before it was marked in`:myPick(g).forgot?'You forgot it':'Not marked in at kickoff'}${p.units?`, ${unitsOf(p.units)} back`:''}</small></span></button>${act('was','It was in',g,`class="inb gh" aria-label="It was in: ${nm}" ${room?'':'disabled'}`)}</li>`}
 function leanLine(g){const s=leanOf(g),o=opp(g,s).ab,n=roomFor(g);return `<li class="li le" data-d="n${g.id}" tabindex="-1" style="${tone(s)}"><button class="who2" data-jump="${g.id}">${disc(team(g,s))}<span><b>${nameOf(g,s)} <span class="wide">${line(g,s)}</span></b><small>${E(where(g,s))}, ${short(g.t)}. ${switched(g)?`Switched ${switched(g)}. `:''}${E(why(g,s))}</small></span></button><span class="lu">${unitsOf(g.card.u)}</span><button class="inb" data-x="take" data-i="${g.id}" data-t="${s}" aria-label="Take ${nameOf(g,s)}" ${n?'':'disabled'}>${n?'Take it':'No room'}</button><button class="inb gh" data-x="take" data-i="${g.id}" data-t="${o}" aria-label="Take ${nameOf(g,o)} instead">${o} ${line(g,o)}</button></li>`}
 
 // Only a pick that is still exactly what you copied can be marked in with the rest.

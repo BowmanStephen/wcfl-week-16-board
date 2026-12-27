@@ -52,15 +52,14 @@ Once the header scrolls away, one line under the places keeps your units and the
 - **Kickoff.** Every choice closes. A pick not marked in is Missed.
 - **"It was in."** After kickoff, on a missed pick. Uses the last number before kickoff unless you change it. If its units don't fit any more, shrink or drop another pick first.
 - **A push.** Earns 0. The units stay used, so the card's state doesn't change.
-- **Canceled.** The pick is void and earns 0. The units stay used.
-- **Postponed.** The pick waits while the game stays in the same contest week. If it moves outside the week, it's void.
+- **Canceled.** The week file says so. An entry is void and earns 0, and its units stay used. A pick that wasn't in gets its units back, and Card doesn't lead with it.
+- **Postponed.** A game moved inside the contest week keeps its pick and takes the new kickoff. Moved outside the week, it's the same as canceled.
 
 ## What the board can't show
 
-1. **Void and postponed.** Nothing on the page can mark a game as canceled or moved, so its pick stays live with no score.
-2. **Over ten.** The card is blocked at ten on one device. Two devices that each add a last pick can still go over, and so can a damaged or older save.
-3. **Why a lean is the size it is.** The board gives a size and never explains it.
-4. **"Mark all in" after a reload.** Copying picks offers it, and a refresh forgets it. A phone can refresh the page while you're on Splash.
+1. **Over ten.** The card is blocked at ten on one device. Two devices that each add a last pick can still go over, and so can a damaged or older save.
+2. **Why a lean is the size it is.** The board gives a size and never explains it.
+3. **"Mark all in" after a reload.** Copying picks offers it, and a refresh forgets it. A phone can refresh the page while you're on Splash.
 
 In the code, a forgotten pick is a missed one with `forgot` set.
 

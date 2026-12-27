@@ -282,7 +282,8 @@ const minus=s=>String(s).replace(/(^|[\s(])-(?=[\d.])/g,'$1−'),sg=n=>n>0?'+'+n
 const RELAY='https://wcfl-kalshi-relay.vercel.app/api/kalshi';
 const N={pm:{},pmAt:0,kx:{},kxAt:0,sc:{},scAt:0,scMiss:0}; // scAt: when the score feed last answered. scMiss: how many times in a row it hasn't since
 const KQ={},W={}; // KQ: the Kalshi prices in the week file
-const shutAt=g=>Date.now()>=Date.parse(g.t),fresh=t=>Date.now()-t<9e4;
+// A game the week file calls off is closed from then on, whatever its kickoff says.
+const OFF={canceled:'Canceled',postponed:'Postponed'},shutAt=g=>!!g.off||Date.now()>=Date.parse(g.t),fresh=t=>Date.now()-t<9e4;
 // Prices for a game that hasn't started, or its last ones before kickoff once it has.
 const pre=g=>shutAt(g)?W[g.id]||{pm:{},pmAt:0,kx:KQ}:N;
 // Chance the home side covers, from a set of quotes.
@@ -302,7 +303,7 @@ const STANDS={won:n=>`Covered by ${n}`,lost:n=>`Missed by ${n}`,push:()=>'Push',
 const stale=s=>!s.end&&Date.now()-s.at>12e4;
 // A finished score wins, from the feed or saved here earlier, so a refresh without the feed still shows the result.
 const scoreOf=g=>{const s=N.sc[g.id];return s?.end?s:shutAt(g)&&finalOf(P,g)||s};
-function standing(g,t,number=Rules.numberFor(sideOf(g,t),g.cs)){const s=scoreOf(g);if(!s)return null;if(stale(s))return{...s,m:null,state:'old',word:'Score from '+at(s.at)};const side=sideOf(g,t),{state,margin}=Rules.grade({side,number},{home:s.h,away:s.a,final:s.end});
+function standing(g,t,number=Rules.numberFor(sideOf(g,t),g.cs)){if(g.off)return{m:null,state:'void',word:OFF[g.off],end:true};const s=scoreOf(g);if(!s)return null;if(stale(s))return{...s,m:null,state:'old',word:'Score from '+at(s.at)};const side=sideOf(g,t),{state,margin}=Rules.grade({side,number},{home:s.h,away:s.a,final:s.end});
 return{...s,m:margin,state,word:STANDS[state](Math.abs(margin))}}
 const clock=s=>s.end?'Final':[s.p=='HT'?'Halftime':s.p,s.p=='HT'?'':s.c].filter(Boolean).join(' ');
 
@@ -310,7 +311,7 @@ const get=async(u,o)=>{const r=await fetch(u,{...o,signal:AbortSignal.timeout(90
 async function pollPm(){const ids=D.games.filter(g=>!N.sc[g.id]?.end).flatMap(g=>[X[g.id].w,...X[g.id].c.map(c=>c[1])]);if(!ids.length)return;
 const r=await get('https://clob.polymarket.com/midpoints',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids.map(i=>({token_id:i})))});
 N.pm=Object.fromEntries(Object.keys(r).filter(k=>+r[k]>=0&&+r[k]<=1).map(k=>[k,+r[k]]));N.pmAt=Date.now()}
-async function pollScores(){const L=D.games.filter(g=>shutAt(g)&&!N.sc[g.id]?.end);if(!L.length){N.scMiss=0;return}
+async function pollScores(){const L=D.games.filter(g=>shutAt(g)&&!g.off&&!N.sc[g.id]?.end);if(!L.length){N.scMiss=0;return}
 N.scAt||=Date.now();try{await askScores(L,X,N.sc);N.scAt=Date.now();N.scMiss=0}catch{N.scMiss++}}
 async function askScores(L,X,sc){const r=await get('https://gamma-api.polymarket.com/events/keyset?include_markets=false&limit=50&'+L.map(g=>'slug='+X[g.id].s).join('&'));
 for(const e of r.events||[]){const g=L.find(g=>X[g.id].s==e.slug),m=/^(\d+)-(\d+)$/.exec(e.score||'');if(g&&m&&(e.live||e.ended))sc[g.id]={a:+m[1],h:+m[2],p:e.period||'',c:e.elapsed||'',end:!!e.ended,at:Date.now()}}}
@@ -468,9 +469,9 @@ function proof(g){const {t,x}=edgeOf(g);if(x<1)return'';const [size,rec,pct]=MOV
 const a=Math.min(Math.abs(g.cs),Math.abs(g.mk)),b=Math.max(Math.abs(g.cs),Math.abs(g.mk)),keys=g.cs*g.mk>0?[3,7].filter(k=>a<=k&&k<=b):[];
 return `<button class="edgeb" data-proof="${g.id}" aria-expanded="${on}">${x==1?'A full point':points(x)} past your number on ${t} ${line(g,t)}</button>${on?`<div class="why" data-d="${g.id}-why"><p>When ${lg=='NFL'?'an':'a'} ${lg} line moved ${size} from the opener, the side it moved toward went ${rec} against the spread at the opening number, ${pct}.${keys.map(k=>` This move also touches ${k}. With a spread near ${k}, ${lg} favorites won by exactly ${k} in ${LANDS[g.lg][k]} of games.`).join('')} The test used opening lines, not contest lines.</p><button data-f="how">See the full test</button></div>`:''}`}
 // A game nobody has scored for five hours after kickoff is taken as over.
-const over=g=>{const s=scoreOf(g);return shutAt(g)&&!!(s?.end||(!s||stale(s))&&Date.now()-Date.parse(g.t)>18e6)};
+const over=g=>{const s=scoreOf(g);return shutAt(g)&&!!(g.off||s?.end||(!s||stale(s))&&Date.now()-Date.parse(g.t)>18e6)};
 // 0 playing, 1 still to come, 2 finished. One of your entries is only finished once there's a final, because its units are live until then.
-const phase=g=>!shutAt(g)?1:scoreOf(g)?.end||over(g)&&!entry(g)?2:0;
+const phase=g=>!shutAt(g)?1:g.off||scoreOf(g)?.end||over(g)&&!entry(g)?2:0;
 // Where a game sits in a list: playing, then upcoming by kickoff, then finished with the latest on top.
 // Among the ones playing, the picks you have in come first, closest to flipping on top. At the same margin, the one with less time left leads.
 const entry=g=>{const p=myPick(g);return p?.number==null?null:p};
@@ -482,23 +483,23 @@ const x={p,mine:!!mine,at:[p,mine?0:1,mine?s?.m==null?99:Math.abs(s.m):0,s?timeL
 const bySpot=(a,b)=>{const x=spot(a).at,y=spot(b).at,i=x.findIndex((v,i)=>v!=y[i]);return i<0?0:x[i]-y[i]};
 // The note argues for the side the board leaned to when it was written.
 const wrote=g=>switched(g)?`<span class="mu">Written when the board leaned ${g.card.s}.</span> `:'';
-function card(g){const w=wx(g),shut=shutAt(g),pk=myPick(g)?.side,m=M.g[g.id],now=shut&&fresh(N.pmAt)?nowWin(g,g.a.ab):null,mine=entry(g),st=shut&&standing(g,focusTeam(g),mine?.number),pw=now??winNow(g,g.a.ab);
+function card(g){const w=wx(g),shut=shutAt(g),pk=myPick(g)?.side,m=M.g[g.id],now=shut&&fresh(N.pmAt)?nowWin(g,g.a.ab):null,mine=entry(g),st=shut&&standing(g,focusTeam(g),mine?.number),off=g.off&&OFF[g.off],pw=now??winNow(g,g.a.ab);
 const num=t=>mine?.side==t?sg(mine.number):line(g,t); // yours is the number you took
 const side=(t,o)=>`<button class="side${pk&&stageOf(g)=='missed'?' miss':''}" style="${tone(t.ab,o)}" data-g="${g.id}" data-s="${t.ab}" aria-pressed="${pk==t.ab}" ${shut?'disabled':''} aria-label="${E(t.nm)} ${num(t.ab)} ${E(where(g,t.ab))}${leanOf(g)==t.ab?", the board's lean":''}">${disc(t)}<span class="nm"><span class="fu">${E(t.nm)}</span><span class="ab" aria-hidden="true">${t.ab}</span><small>${t.su}, ATS ${t.all.replace(/-0$/,'')}</small></span><span class="wide">${num(t.ab)}</span></button>`;
 const split=`<div class="split"><p><b class="v">${g.a.ab} ${pc(pw)}</b><span class="mu">${shut&&now==null?'To win, before kickoff':'To win'+(!shut&&pmAge(g)?', '+pmAge(g):'')}</span><b class="v">${pc(1-pw)} ${g.h.ab}</b></p><div class="bar" aria-hidden="true"><i style="${tone(g.a.ab,g.h.ab)};flex:${pw}"></i><i style="${tone(g.h.ab)};flex:${1-pw}"></i></div></div>`;
 const ms=focusTeam(g),p=pub(g).replace('<br>',', '),meta=`<div class="meta"><span>Market <b>${ms} ${sg(ms==g.h.ab?g.mk:-g.mk)}</b>, ${bookAt(g)||'live'}${g.rng[0]!=g.rng[1]?`, books ${(ms==g.h.ab?g.rng:[-g.rng[1],-g.rng[0]]).map(sg).join(' to ')}`:''}</span><span>Public <b>${p}</b></span><span>Weather <b class="${w[1]?'warn':''}">${w[0]}</b></span><span>Note, public and weather from ${stampET(D.stamp)}</span></div>`;
 const cp=g.card?`Lean: ${leanOf(g)} ${line(g,leanOf(g))}, ${g.card.u} unit${g.card.u>1?'s':''}`:'';
 const ft=focusTeam(g),on=openGames.has(g.id),e=f=='best'?edgeOf(g):null,missed=stageOf(g)=='missed',who=missed?'Missed ':pk?'Your ':'Lean ';
-const left=shut?st?`<b class="v">${clock(st)}</b>${pk?'':` <span class="v">${st.a}\u2011${st.h}</span>`}`:`<b>${tm(g.t)}</b> closed`:`<b>${f=='best'?short(g.t):tm(g.t).replace(' ET','')}</b>`;
+const left=shut?off?`<b>${off}</b>`:st?`<b class="v">${clock(st)}</b>${pk?'':` <span class="v">${st.a}\u2011${st.h}</span>`}`:`<b>${tm(g.t)}</b> closed`:`<b>${f=='best'?short(g.t):tm(g.t).replace(' ET','')}</b>`;
 const done=f!='best'&&spot(g).p==2,line1=done&&!on; // a finished game is one line until you open it
-const right=shut&&pk&&!line1?missed?'Missed':'Your pick':shut?st?st.state=='old'?`<b>${st.word}</b>`:`${who}${line1?`${ft} ${mine?sg(mine.number):line(g,ft)} <b>${ENDED[st.state]}</b>`:`${ft} <b>${st.word}</b>`}`:line1?'No score':'':e?.x>0?`<b>${e.t} ${points(e.x)}</b> of edge`:`${who}${ft} <b>${pc(bookCover(g,ft))}</b>${against(g)?`, board leans ${leanOf(g)}`:' to cover'}<span class="age">${when2(bookAt(g))}</span>`;
+const right=off&&!(pk&&!line1)?`${pk?`${who}${ft} ${mine?sg(mine.number):line(g,ft)} `:''}<b>${off}</b>`:shut&&pk&&!line1?missed&&!off?'Missed':'Your pick':shut?st?st.state=='old'?`<b>${st.word}</b>`:`${who}${line1?`${ft} ${mine?sg(mine.number):line(g,ft)} <b>${ENDED[st.state]}</b>`:`${ft} <b>${st.word}</b>`}`:line1?'No score':'':e?.x>0?`<b>${e.t} ${points(e.x)}</b> of edge`:`${who}${ft} <b>${pc(bookCover(g,ft))}</b>${against(g)?`, board leans ${leanOf(g)}`:' to cover'}<span class="age">${when2(bookAt(g))}</span>`;
 // Once a game kicks off there is nothing left to choose, so a side you took stands alone.
-const own=shut&&pk?Parts.tile({small:true,quiet:missed,name:team(g,pk).nm,number:num(pk),note:where(g,pk)+(st?`, ${g.a.ab} ${st.a}, ${g.h.ab} ${st.h}`:''),units:myPick(g).units,tone:tone(pk),logo:disc(team(g,pk)),result:resultMark(g,st)}):'';
-const row=`<button class="row" data-open="${g.id}" aria-expanded="${on}" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}${st?`, ${st.a} to ${st.h}, ${st.state=='old'?'':ft+' '}${st.word}`:''}, details"><span>${line1?`<b class="v">${st?`${g.a.ab} ${st.a}, ${g.h.ab} ${st.h}`:`${g.a.ab} at ${g.h.ab}`}</b>`:left}</span>${cp&&!on&&!done?`<span class="tg">${cp}</span>`:''}<span class="rt">${right}</span></button>`;
+const own=shut&&pk?Parts.tile({small:true,quiet:missed,name:team(g,pk).nm,number:num(pk),note:where(g,pk)+(st&&!off?`, ${g.a.ab} ${st.a}, ${g.h.ab} ${st.h}`:''),units:myPick(g).units,tone:tone(pk),logo:disc(team(g,pk)),result:resultMark(g,st)}):'';
+const row=`<button class="row" data-open="${g.id}" aria-expanded="${on}" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}${off?', '+off.toLowerCase():st?`, ${st.a} to ${st.h}, ${st.state=='old'?'':ft+' '}${st.word}`:''}, details"><span>${line1?`<b class="v">${st&&!off?`${g.a.ab} ${st.a}, ${g.h.ab} ${st.h}`:`${g.a.ab} at ${g.h.ab}`}</b>`:left}</span>${cp&&!on&&!done?`<span class="tg">${cp}</span>`:''}<span class="rt">${right}</span></button>`;
 const head=`<article class="${shut?'shut':''}${line1?' line1':''}" id="g${g.id}" tabindex="-1" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}">${row}${line1?'':(own||`<div class="two">${side(g.a,g.h.ab)}${side(g.h)}</div>`)+proof(g)}`;
 if(!on)return head+'</article>';
-return head+`<div class="body" data-d="${g.id}-body"><div class="top"><span><b>${tm(g.t)}</b>, ${E(g.bowl||g.ven)}${shut?st?`, <b class="v">${clock(st)}</b>`:', closed':''}</span><span>${cp?`<b>${cp}</b>${switched(g)&&`, switched ${switched(g)}`} `:''}<button class="cl" data-copy="${g.id}">Copy link</button></span></div>
-${shut?'':gapLine(g)}${shut?playing(g,st,split)+kickLine(g):`<div class="gm"><div>${split}</div>${read(g)}</div>`}
+return head+`<div class="body" data-d="${g.id}-body"><div class="top"><span><b>${tm(g.t)}</b>, ${E(g.bowl||g.ven)}${off?`, <b>${off}</b>`:shut?st?`, <b class="v">${clock(st)}</b>`:', closed':''}</span><span>${cp?`<b>${cp}</b>${switched(g)&&`, switched ${switched(g)}`} `:''}<button class="cl" data-copy="${g.id}">Copy link</button></span></div>
+${shut?'':gapLine(g)}${off?`<p class="mu">${off}, so any pick on it is void. It isn't a win or a loss, and the units stay used if it was in on Splash.</p>`:shut?playing(g,st,split)+kickLine(g):`<div class="gm"><div>${split}</div>${read(g)}</div>`}
 ${shut?'':`<p class="note">${wrote(g)}${E(g.note)}</p>${meta}`}${gameNews(g)}${shut?`<details data-d="${g.id}-was"><summary>How it looked before kickoff</summary><div style="padding-bottom:18px">${gapLine(g)}${read(g)}<p class="note">${wrote(g)}${E(g.note)}</p>${meta}</div></details>`:''}<details data-d="${g.id}-pm"><summary>Polymarket, for and against</summary>${pmPanel(g)}</details><details data-d="${g.id}"><summary>Injuries, models, form and calls</summary><p class="mu" style="margin-bottom:14px">Everything here is from ${stampET(D.stamp)}.</p>${modelLanes(g)}<dl>
 <dt>Injuries</dt><dd>${E(g.inj)}</dd>
 <dt>DraftKings</dt><dd>${g.a.ab} ${sg(-g.ms)} (${ml(g.ao)}), ${g.h.ab} ${sg(g.ms)} (${ml(g.ho)}). Total ${g.tot}. Moneyline ${g.a.ab} ${ml(g.aml)}, ${g.h.ab} ${ml(g.hml)}. ${g.open?`First posted at ${g.h.ab} ${g.open}.`:''}</dd>
@@ -514,12 +515,12 @@ function take(){const L=openLeans(),n=L.length,any=D.games.some(g=>g.card&&!shut
 return `<div class="take">${n>1?`<button data-take="1">Take ${any?`the other ${n} leans`:`all ${n} open leans`}</button>`:''}<span role="status">${took?`Took ${took.length} lean${took.length==1?'':'s'}.`:''}</span>${took?'<button class="undo" data-undo="1">Undo</button>':''}</div>`}
 // A tile leads with its number until there is a score, and with the score after that. A finished one fades and says how it ended.
 const ENDED={won:'Won',lost:'Lost',push:'Push'};
-const resultMark=(g,s)=>Parts.result(s?{state:s.state,word:s.end?ENDED[s.state]:s.word,end:s.end}:{});
+const resultMark=(g,s)=>Parts.result(s?{state:s.state,word:s.end&&!g.off?ENDED[s.state]:s.word,end:s.end}:{});
 function tile(g,i){const t=leanOf(g),u=g.card.u,size=`${u} unit${u>1?'s':''}`,on=shutAt(g),s=on&&standing(g,t),end=s&&s.end;
-const big=!s?line(g,t):t==g.h.ab?s.h+'\u2011'+s.a:s.a+'\u2011'+s.h;
+const big=!s||g.off?line(g,t):t==g.h.ab?s.h+'\u2011'+s.a:s.a+'\u2011'+s.h;
 const mark=on?resultMark(g,s):'';
-const foot=!on?`${short(g.t)}<br>${pc(bookCover(g,t))} to cover`:end?`final${s.state=='push'?'':'<br>'+s.word}`:s?clock(s):'started';
-return `<button class="unit${u>1?' u2':''}${u>2?' u'+u:''}${on?' on':''}${end?' end':''} ln" data-d="l${g.id}" data-jump="${g.id}" style="${tone(t)};--i:${i}"><span class="hd">${disc(team(g,t))}<span>${E(team(g,t).nm)}<small>${s?line(g,t)+', ':''}${size}</small></span></span><span class="wide">${big}</span>${mark}<span class="ft">${E(where(g,t))}, ${foot}</span></button>`}
+const foot=!on?`${short(g.t)}<br>${pc(bookCover(g,t))} to cover`:g.off?'no result':end?`final${s.state=='push'?'':'<br>'+s.word}`:s?clock(s):'started';
+return `<button class="unit${u>1?' u2':''}${u>2?' u'+u:''}${on?' on':''}${end?' end':''} ln" data-d="l${g.id}" data-jump="${g.id}" style="${tone(t)};--i:${i}"><span class="hd">${disc(team(g,t))}<span>${E(team(g,t).nm)}<small>${s&&!g.off?line(g,t)+', ':''}${size}</small></span></span><span class="wide">${big}</span>${mark}<span class="ft">${E(where(g,t))}, ${foot}</span></button>`}
 // Two records. Yours counts only picks that went in, each on its own number and units. The board's counts its leans.
 const yourRecord=()=>Rules.record(entries().filter(x=>x.stage=='graded').map(x=>({state:x.state,units:x.p.units})));
 const boardRecord=()=>Rules.record(D.games.filter(g=>g.card).map(g=>({state:standing(g,leanOf(g))?.state,units:g.card.u})));
@@ -527,7 +528,7 @@ const wl=(who,r,units)=>r.won+r.lost+r.push?`<span>${who} <b class="wide">${r.wo
 const tally=()=>{const h=wl('You',yourRecord(),entries().some(x=>x.stage=='graded'&&x.p.units))+wl('The board',boardRecord(),1);return(h&&`<p class="tally">${h}</p>`)+stakes()};
 // Where your units are, once your first entry has kicked off. The figures always add up to what you staked.
 function stakes(){const A=entries().filter(x=>x.stage!='missed');if(!A.some(x=>x.stage!='in'))return'';const u=Rules.stakes(A.map(x=>({stage:x.stage,state:x.state,units:x.p.units}))),bare=A.filter(x=>!x.p.units).length;
-return `<p class="tally stakes"><span class="mu">Your units</span> ${[['won',1],['live',1],['to come',1],['lost',u.lost],['pushed',u.pushed]].filter(x=>x[1]).map(([n])=>`<span><b class="wide v">${u[n=='to come'?'toCome':n]}</b> ${n}</span>`).join(' ')}${bare?` <span class="mu sm">${bare==1?'1 entry has no size, so it isn\'t':bare+' entries have no size, so they aren\'t'} counted</span>`:''}</p>`}
+return `<p class="tally stakes"><span class="mu">Your units</span> ${[['won',1],['live',1],['to come',1],['lost',u.lost],['pushed',u.pushed],['void',u.void]].filter(x=>x[1]).map(([n])=>`<span><b class="wide v">${u[n=='to come'?'toCome':n]}</b> ${n}</span>`).join(' ')}${bare?` <span class="mu sm">${bare==1?'1 entry has no size, so it isn\'t':bare+' entries have no size, so they aren\'t'} counted</span>`:''}</p>`}
 // When a figure is from: the sportsbook lines are fixed, and an exchange price only needs a time once it stops being live.
 const bookAt=g=>g.bt&&!shutAt(g)&&fresh(g.bt)?'':stampET(g.bt||D.stamp);
 // The oldest lines among the games still open, for places that speak for all of them.
@@ -554,8 +555,8 @@ const moves=()=>`<p class="key" style="margin-top:16px"><span><i class="p"></i>N
 const SORTS=[['goodWon','Good number, won','Better than even at kickoff, and it covered.'],['goodLost','Good number, lost','Better than even at kickoff. Take these again.'],['lucky','Lucky','No better than even at kickoff, and it covered anyway.'],['wrong','Wrong','No better than even at kickoff, and it lost.']];
 const nameNum=x=>`${team(x.g,x.p.side).nm} ${sg(x.p.number)}`;
 /** @returns {Entry[]} */
-function entries(games=D.games,d=P,live=N.sc){return games.map(g=>{const p=readPick(d,g);if(!p)return;const s=shutAt(g)&&(live[g.id]?.end?live[g.id]:finalOf(d,g)||live[g.id]),stage=Rules.stage(p,{started:shutAt(g),final:s?.end});
-if(stage=='missed')return{g,p,stage};if(p.number==null)return;const k=kickOf(g,p,d);
+function entries(games=D.games,d=P,live=N.sc){return games.map(g=>{const p=readPick(d,g);if(!p)return;const s=shutAt(g)&&!g.off&&(live[g.id]?.end?live[g.id]:finalOf(d,g)||live[g.id]),stage=Rules.stage(p,{started:shutAt(g),final:!!s&&!!s.end,off:!!g.off});
+if(stage=='missed')return{g,p,stage};if(p.number==null)return;if(g.off)return{g,p,stage,state:'void'};const k=kickOf(g,p,d);
 return{g,p,stage,s,k,...(s?Rules.grade({side:sideOf(g,p.side),number:p.number},{home:s.h,away:s.a,final:s.end}):{}),...(stage=='graded'?Rules.review(Rules.grade({side:sideOf(g,p.side),number:p.number},{home:s.h,away:s.a,final:true}).state,k?.p):{})}}).filter(Boolean)}
 // How far the result was from what kickoff expected. Ties go to the bigger margin.
 const shock=x=>(x.state=='won'?1-(x.k?.p??.5):x.k?.p??.5)+Math.abs(x.margin)/1e4;
@@ -572,15 +573,15 @@ return `<section class="ask" data-d="ask-${x.g.id}"><label for="ans">${q}</label
 const answer=g=>typeof P['answer:'+g.id]=='string'?P['answer:'+g.id]:'';
 document.addEventListener('input',e=>{const i=e.target.dataset.answer;if(i)pi.state.change(d=>{if(e.target.value.trim())d['answer:'+i]=e.target.value;else delete d['answer:'+i]})});
 const rv=x=>{const{g,p,s}=x;
-const res=x.stage=='missed'?p.forgot?'Forgot it':'Not marked in':x.stage=='graded'?ENDED[x.state]+(x.state=='push'?'':` by ${Math.abs(x.margin)}`):x.stage=='in'?'':s?stale(s)?'Score from '+at(s.at):STANDS[x.state](Math.abs(x.margin)):'No score yet';
-const fact=[x.stage=='in'?`${where(g,p.side)}, ${short(g.t)}`:s&&`${g.a.ab} ${s.a}, ${g.h.ab} ${s.h}`,x.k?`${pc(x.k.p)} at kickoff`:x.stage=='graded'&&(kickElse(g,p)!=null?`kickoff price was at ${sg(kickElse(g,p))}`:'no kickoff price')].filter(Boolean).join(' · ');
-return `<li data-d="rv-${g.id}">${Parts.tile({small:true,quiet:x.stage=='missed',name:team(g,p.side).nm,number:p.number==null?'':sg(p.number),note:fact,units:p.units,tone:tone(p.side),logo:disc(team(g,p.side)),result:res&&Parts.result({state:s&&!stale(s)?x.state:'',word:res,end:x.stage=='graded'})})}${p.reason?`<p class="why2">${E(p.reason)}</p>`:''}</li>`};
+const res=g.off?OFF[g.off]:x.stage=='missed'?p.forgot?'Forgot it':'Not marked in':x.stage=='graded'?ENDED[x.state]+(x.state=='push'?'':` by ${Math.abs(x.margin)}`):x.stage=='in'?'':s?stale(s)?'Score from '+at(s.at):STANDS[x.state](Math.abs(x.margin)):'No score yet';
+const fact=g.off?where(g,p.side):[x.stage=='in'?`${where(g,p.side)}, ${short(g.t)}`:s&&`${g.a.ab} ${s.a}, ${g.h.ab} ${s.h}`,x.k?`${pc(x.k.p)} at kickoff`:x.stage=='graded'&&(kickElse(g,p)!=null?`kickoff price was at ${sg(kickElse(g,p))}`:'no kickoff price')].filter(Boolean).join(' · ');
+return `<li data-d="rv-${g.id}">${Parts.tile({small:true,quiet:x.stage=='missed',name:team(g,p.side).nm,number:p.number==null?'':sg(p.number),note:fact,units:p.units,tone:tone(p.side),logo:disc(team(g,p.side)),result:res&&Parts.result({state:g.off||s&&!stale(s)?x.state:'',word:res,end:x.stage=='graded'})})}${p.reason?`<p class="why2">${E(p.reason)}</p>`:''}</li>`};
 const group=(id,name,note,L)=>L.length?`<section class="rvs" data-d="rvs-${id}"><h2>${name} <small>${L.length}</small></h2><p class="mu">${note}</p><ul>${L.map(rv).join('')}</ul></section>`:'';
-function reviewWeek(){const A=entries(),missed=A.filter(x=>x.stage=='missed'),L=A.filter(x=>x.stage!='missed'),done=L.filter(x=>x.stage=='graded'),left=L.length-done.length,judged=done.filter(x=>x.good!=null),good=judged.filter(x=>x.good).length,blind=done.filter(x=>x.good==null&&x.state!='push'),sized=done.some(x=>x.p.units);
+function reviewWeek(){const A=entries(),missed=A.filter(x=>x.stage=='missed'),voids=A.filter(x=>x.state=='void'),L=A.filter(x=>x.stage!='missed'&&x.state!='void'),done=L.filter(x=>x.stage=='graded'),left=L.length-done.length,judged=done.filter(x=>x.good!=null),good=judged.filter(x=>x.good).length,blind=done.filter(x=>x.good==null&&x.state!='push'),sized=done.some(x=>x.p.units);
 const r=Rules.record(done.map(x=>({state:x.state,units:x.p.units}))),un=n=>`${n} unit${n==1?'':'s'}`,mw=`${missed.length} pick${missed.length==1?'':'s'}`;
-const miss=group('missed','Missed',"You had a side but it wasn't marked in at kickoff. These don't count as losses.",missed);
+const miss=group('missed','Missed',"You had a side but it wasn't marked in at kickoff. These don't count as losses.",missed)+group('void','Void','Called off. No win or loss, and the units stay used.',voids);
 const wait=left?` ${left==1?'1 entry is':left+' entries are'} still to finish.`:'';
-if(!done.length)return `<div class="big1"><p>${L.length?`Nothing has finished yet.${wait}`:missed.length?`Nothing went in this week. ${missed.length==1?'Your only pick':`All ${mw}`} got to kickoff without being marked in.`:'No entries this week. Mark a pick as in on Splash and it shows up here once its game ends.'}</p></div>${group('left','Still to finish','Graded when the game ends.',L)}${miss}`;
+if(!done.length)return `<div class="big1"><p>${L.length?`Nothing has finished yet.${wait}`:voids.length?`Nothing to grade. ${voids.length==1?'Your entry was':`All ${voids.length} entries were`} called off.`:missed.length?`Nothing went in this week. ${missed.length==1?'Your only pick':`All ${mw}`} got to kickoff without being marked in.`:'No entries this week. Mark a pick as in on Splash and it shows up here once its game ends.'}</p></div>${group('left','Still to finish','Graded when the game ends.',L)}${miss}`;
 const rec=`You went ${r.won}-${r.lost}${r.push?'-'+r.push:''}${done.some(x=>x.p.units)?` and won ${un(r.units)}`:''}.`,most=good*2>judged.length;
 const read=!judged.length?'With no kickoff prices, there is only the result to go on.':left||judged.length<3?'':most?r.won>r.lost?'Good numbers, and they got home.':r.won<r.lost?'Good numbers, bad bounces. Keep taking these.':'Good numbers, split results. Keep taking these.':r.won>r.lost?"You won without the best of it. Don't count on that every week.":'By kickoff the market was against at least half of these.';
 return `<div class="big1"><b class="wide">${judged.length?`${good} of ${judged.length}`:sized?un(r.units):`${r.won}-${r.lost}${r.push?'-'+r.push:''}`}</b><p>${judged.length?`${judged.length==1?'number was':'numbers were'} better than even at kickoff. `:sized?'won. ':'this week, with no sizes set. '}${judged.length?rec:sized?rec.replace(/ and won.*/,'.'):''} ${read}${wait}</p></div>
@@ -588,18 +589,18 @@ ${ask([...done])}${SORTS.map(([o,n,t])=>group(o,n,t,done.filter(x=>x.outcome==o)
 
 // The season: every week in weeks/index.json from the same season, added up. Earlier weeks load the first time you look.
 let span='week',past=null,pastBad=false;
-const totals=(games,d,live)=>{const L=entries(games,d,live).filter(x=>x.stage=='graded'),J=L.filter(x=>x.good!=null);
-const card=games.filter(g=>g.card).map(g=>{const s=shutAt(g)&&(live[g.id]?.end?live[g.id]:finalOf(d,g)),side=sideOf(g,leanOf(g,d));return{units:g.card.u,state:s?Rules.grade({side,number:Rules.numberFor(side,g.cs)},{home:s.h,away:s.a,final:true}).state:null}});
+const totals=(games,d,live)=>{const L=entries(games,d,live).filter(x=>x.stage=='graded'&&x.state!='void'),J=L.filter(x=>x.good!=null);
+const card=games.filter(g=>g.card&&!g.off).map(g=>{const s=shutAt(g)&&(live[g.id]?.end?live[g.id]:finalOf(d,g)),side=sideOf(g,leanOf(g,d));return{units:g.card.u,state:s?Rules.grade({side,number:Rules.numberFor(side,g.cs)},{home:s.h,away:s.a,final:true}).state:null}});
 return{L,you:L.map(x=>({state:x.state,units:x.p.units})),card,judged:J.length,good:J.filter(x=>x.good).length}};
 async function loadPast(){pastBad=false;try{const L=[];for(const id of WEEKS.filter(i=>i!=WEEK.id)){const w=await file(`weeks/${id}.json`);if(w.season==WEEK.season)L.push({id,w,state:saved(id),d:{}})}
-for(const x of L){x.state.watch(d=>x.d=d);const need=x.w.games.filter(g=>shutAt(g)&&(g.card||readPick(x.d,g))&&!finalOf(x.d,g)),got={};if(!need.length)continue;
+for(const x of L){x.state.watch(d=>x.d=d);const need=x.w.games.filter(g=>shutAt(g)&&!g.off&&(g.card||readPick(x.d,g))&&!finalOf(x.d,g)),got={};if(!need.length)continue;
 // A score that can't be had leaves its game out of the sums, and the page says how many.
 try{await askScores(need,x.w.markets,got)}catch{}keepFinals(x.w.games,x.d,g=>got[g.id],x.state)}past=L}catch{pastBad=true}draw()}
 const weeksNow=()=>[...past.map(x=>({id:x.id,title:x.w.title,games:x.w.games,d:x.d,live:{}})),{id:WEEK.id,title:WEEK.title,games:D.games,d:P,live:N.sc}].sort((a,b)=>WEEKS.indexOf(a.id)-WEEKS.indexOf(b.id)).map(w=>({...w,t:totals(w.games,w.d,w.live)}));
 const wlp=r=>`${r.won}-${r.lost}${r.push?'-'+r.push:''}`,units1=n=>`${n} unit${n==1?'':'s'}`;
 function season(){if(pastBad)return'<div class="noload" role="alert"><p>The earlier weeks didn\u2019t load. Your picks are still saved.</p><button data-past="1">Try again</button></div>';if(!past)return'<p class="mu" role="status">Loading the season\u2026</p>';
 const W=weeksNow(),all=k=>W.flatMap(w=>w.t[k]),sum=k=>W.reduce((n,w)=>n+w.t[k],0),you=Rules.record(all('you')),board=Rules.record(all('card')),J=sum('judged'),G=sum('good'),n=all('L').length,sized=all('L').some(x=>x.p.units);
-const lost=W.reduce((n,w)=>n+w.games.filter(g=>(g.card||readPick(w.d,g)?.number!=null)&&Date.parse(g.t)<Date.now()-432e5&&!w.live[g.id]?.end&&!finalOf(w.d,g)).length,0);
+const lost=W.reduce((n,w)=>n+w.games.filter(g=>(g.card||readPick(w.d,g)?.number!=null)&&!g.off&&Date.parse(g.t)<Date.now()-432e5&&!w.live[g.id]?.end&&!finalOf(w.d,g)).length,0);
 return `<div class="big1"><b class="wide">${n?wlp(you):'0-0'}</b><p>${n?`${sized?`You've won ${units1(you.units)}. `:''}${J?`${G} of ${J} numbers, ${pc(G/J)}, were better than even at kickoff.`:'No kickoff prices yet, so there is no second grade.'}`:'No finished entries yet.'} ${n<30?`${n} graded ${n==1?'entry is':'entries are'} too few to judge. Wait for 30.`:''}</p></div>
 <table class="ssn"><thead><tr><th></th><th>Record</th><th>Units</th><th>Good numbers</th></tr></thead><tbody><tr><th>You</th><td>${wlp(you)}</td><td>${sized||!n?you.units:'No sizes'}</td><td>${J?`${G} of ${J}`:'None yet'}</td></tr><tr><th>The board</th><td>${wlp(board)}</td><td>${board.units}</td><td>Not kept</td></tr></tbody></table>
 ${lost?`<p class="mu sm">${lost} finished game${lost==1?' has':'s have'} no score, so ${lost==1?"it isn't":"they aren't"} counted.</p>`:''}
@@ -717,7 +718,7 @@ addEventListener('scroll',()=>{if(!D)return;stay();clearTimeout(saving);saving=s
 function visit(v,g){chosen=true;flash=gone=null;entered=[];keep();try{history.pushState(null,'',address(v,g))}catch{}f=v;took=null;const top=$('#top').getBoundingClientRect().top<=0;draw();if(document.activeElement==document.body)$('#nav [aria-current]')?.focus({preventScroll:true});if(top&&!g)scrollTo(0,$('#top').nextElementSibling.offsetTop-64-(v=='card'?20:0))}
 function pin(g){chosen=true;try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'',address(f,g))}catch{}}
 // Your games are the ones you picked. The board opens on Live from the first kickoff to the last final, then on Review, and on Watch while there are games to come.
-function startView(){const L=picked(),recent=g=>shutAt(g)&&Date.now()-Date.parse(g.t)<18e6;const idle=D.games.every(shutAt)?'card':'watch';if(!L.length)return idle;return L.every(over)?'review':L.some(g=>phase(g)==0||recent(g))?'live':idle}
+function startView(){const L=picked(),recent=g=>shutAt(g)&&!g.off&&Date.now()-Date.parse(g.t)<18e6;const idle=D.games.every(shutAt)?'card':'watch';if(!L.length)return idle;return L.every(over)?'review':L.some(g=>phase(g)==0||recent(g))?'live':idle}
 function arrive(){clearTimeout(saving);const l=readLink(),was=history.state;chosen=!!l||Sync.linked;took=null;if(was?.open){openGames.clear();for(const i of was.open)openGames.add(i)}if(l?.g)openGames.add(l.g.id);f=l?.v||(Sync.linked?'review':startView());draw(); // a private link shows its answer on Review
 const a=l?.g&&$('#g'+l.g.id);if(was?.y!=null)scrollTo(0,was.y);else if(a){a.scrollIntoView();a.focus({preventScroll:true})}else scrollTo(0,0)}
 addEventListener('popstate',()=>{if(!D)return;const w=new URLSearchParams(location.search).get('week');if(w&&w!=WEEK.id)location.reload();else arrive()});

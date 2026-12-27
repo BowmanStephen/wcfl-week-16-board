@@ -26,6 +26,7 @@ The board opens here while one of your games is on.
 | Old score | The last score and when it was seen. It stops saying you're covering | Any live state when the feed answers |
 | Missed, playing | "Missed" and the side. It isn't with your live picks | Your live pick if you say it was in |
 | Final | One line: the score, and won, lost or push. It still opens | The end |
+| Called off | "Canceled" or "Postponed" in Finished, with no score. Your units on it read void | The end |
 | Over, no score | "No score" on one line | Final if the feed has it later |
 
 ## Events
@@ -38,4 +39,4 @@ The board opens here while one of your games is on.
 
 ## What breaks
 
-1. **A canceled or moved game never ends.** Its units stay live and Review waits for it all week. Ticket 59.
+Nothing known right now.

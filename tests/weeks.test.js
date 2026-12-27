@@ -14,6 +14,7 @@ for (const id of weeks) test(`week ${id} is complete`, () => {
   for (const g of w.games) {
     const name = `${g.a.ab} at ${g.h.ab}`;
     assert.ok(Date.parse(g.t), name);
+    assert.ok([undefined, 'canceled', 'postponed'].includes(g.off), `${name} can only be off as canceled or postponed`);
     assert.ok(Number.isInteger(g.cs * 2), name);
     for (const t of [g.a.ab, g.h.ab]) assert.equal(w.colors[t]?.length, 2, `${t} needs two colors`);
     // A game that had started by the time the week was put together never asks for lines.

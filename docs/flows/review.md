@@ -14,6 +14,7 @@ The board opens here once your last game is over. Only entries are graded, so a 
 | Partly finished | The big number so far, your record, and what's left | Answer the question | The last final |
 | Finished | Good numbers out of all of them, your record, and a sentence on what that means | Answer the question | Next week |
 | Finished, no kickoff prices | Units won, and that there's only the result to go on | Answer the question | Nothing. A kickoff price can't be added later |
+| Only void | That your entries were called off | Nothing | Next week |
 | Only pushes | Your record, with no question to answer | Nothing | Another final |
 
 ## One entry's groups
@@ -26,6 +27,7 @@ The board opens here once your last game is over. Only entries are graded, so a 
 | Wrong | Even or worse at kickoff, and it didn't | The end |
 | Push | It landed on your number | The end |
 | No kickoff price | Nobody saw a price near kickoff | The end |
+| Void | The week file says the game was canceled or postponed. It's no win or loss, and the season leaves it out | The end |
 | Still to finish | It's in, and there's no final yet | Any group above |
 | Missed | Kickoff came and it wasn't marked in. It can also say "Forgot it" | Any group above if you say it was in |
 

@@ -6,7 +6,8 @@ const { Moments: { THURSDAY, SUNDAY, OVER }, id, pick, final, line, open } = req
 let failed = 0;
 const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : JSON.stringify(got)) };
 const TURNED = { PIT: -3 }, row = `#g${id('CAR')} .row`, KEY = 'lean:' + id('CAR'), lean = `[data-d=n${id('CAR')}]`;
-const turn = async (b, home) => { b.feeds.home = home; await b.pass(75e3) };
+// Ten seconds at a time, so each check of the prices comes back before the next is due. In one jump, a slow machine skips the one that asks the books.
+const turn = async (b, home) => { b.feeds.home = home; for (let i = 0; i < 8; i++) await b.pass(1e4) };
 
 const CASES = {
   async 'the lean switches when the market turns, and says so'(b) {

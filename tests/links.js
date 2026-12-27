@@ -51,6 +51,7 @@ const weeks = { 'weeks/index.json': JSON.stringify({ weeks: ['16', '17'] }), 'we
 
   for (const width of [320, 360, 390, 1280]) {
     const b = await board({ width, save: { ...pick('KC'), ...entry('CAR', -2.5) }, now: '2026-12-27T19:20:00Z', scores: { CAR: ['10-7', 'Q2', '1:10'] } });
+    await b.page.evaluate(() => document.fonts.ready); // the stand-in font is wider
     const fits = await b.page.evaluate(() => [...document.querySelectorAll('#nav button')].every(e => e.getBoundingClientRect().right <= innerWidth) && document.querySelectorAll('#nav button').length == 5);
     ok(`the five places fit at ${width}`, fits);
     if (width >= 360) for (const v of ['watch', 'best', 'all', 'nfl', 'cfb', 'pm', 'how', 'card', 'live', 'review']) {
