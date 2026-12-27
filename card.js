@@ -222,4 +222,4 @@ const ask=keyed&&inHead&&x=='in'&&$('.hl input[value=""]');if(ask)ask.focus();
 if(keyed&&document.activeElement!=document.body)document.activeElement.scrollIntoView({block:'nearest'})}
 document.addEventListener('input',e=>{const g=byId(e.target.dataset?.r);if(g&&!shutAt(g)&&myPick(g)){sameReason(g,e.target.value,e.target);pi.state.change(d=>setPick(d,g,{reason:e.target.value}))}});
 // Coming up to the headline by keyboard, show the pick its button is about, not just the button under the top bar.
-document.addEventListener('focusin',e=>{const h=e.target.closest?.('.hl');if(h&&e.target.matches(':focus-visible')&&h.getBoundingClientRect().top<$('#nav').getBoundingClientRect().bottom)h.scrollIntoView({block:'start'})});
+document.addEventListener('focusin',e=>{const h=e.target.closest?.('.hl');if(h&&e.target.matches(':focus-visible')&&h.getBoundingClientRect().top<under())h.scrollIntoView({block:'start'})});

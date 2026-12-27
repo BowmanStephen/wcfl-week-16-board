@@ -4,9 +4,15 @@ const Parts = {
   esc: t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
   count: n => n + (n == 1 ? ' unit' : ' units'),
 
-  // One side of one game in its team's color. `tone` is the color style and `logo` is markup, both from the page.
-  tile: ({ name, number, note, units, tone = '', logo = '' } = {}) =>
-    `<div class="pt${name ? '' : ' none'}" style="${tone}">${logo}<p><b>${name ? Parts.esc(name) : 'No pick yet'}</b><small>${Parts.esc(note ?? (name ? '' : 'Take a side and it shows here.'))}</small></p><span class="wide">${Parts.esc(number ?? '')}</span>${units ? `<span class="u">${Parts.count(units)}</span>` : ''}</div>`,
+  // One side of one game in its team's color. `tone` is the color style, `logo` and `result` are markup, all from the page.
+  // `small` fits it in a list. `quiet` draws an outline instead of a block of color, for a side that isn't a pick of yours that counts.
+  tile: ({ name, number, note, units, tone = '', logo = '', result = '', small, quiet } = {}) =>
+    `<span class="pt${name ? '' : ' none'}${small ? ' s1' : ''}${quiet ? ' ol' : ''}" style="${tone}">${logo}<span class="id"><b>${name ? Parts.esc(name) : 'No pick yet'}</b><small>${Parts.esc(note ?? (name ? '' : 'Take a side and it shows here.'))}</small></span><span class="wide">${Parts.esc(number ?? '')}</span>${units ? `<span class="u">${Parts.count(units)}</span>` : ''}${result}</span>`,
+
+  // How a side is doing, or how it ended. Only a finished one gets a mark, so a win and a loss never differ by color alone.
+  result: ({ state = '', word = 'No score yet', end } = {}) =>
+    `<span class="mk ${state}">${end && Parts.TICK[state] ? `<svg viewBox="0 0 11 10" aria-hidden="true"><path d="${Parts.TICK[state]}"/></svg>` : ''}${Parts.esc(word)}</span>`,
+  TICK: { won: 'M1 5.5 4 8.5 10 1.5', lost: 'M1.5 1.5 9 9M9 1.5 1.5 9', push: 'M1 3.5H10M1 7.5H10' },
 
   // How far your number is from another one, in points. More than 0 is better for you. The bar is full at six points.
   gap({ label = 'Market', points } = {}) {

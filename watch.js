@@ -123,11 +123,11 @@ function dayMove(g, t) {
 const agoText = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 6e4)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago` };
 const newsOn = g => [...News.items.values()].filter(x => x.game == g.id).sort((a, b) => b.at - a.at);
 function watchRow(g) {
-  const t = focusTeam(g), n = x => sg(t == g.h.ab ? x : -x), d = dayMove(g, t), way = (t == g.h.ab ? -1 : 1) * (g.mk - g.mk0), top = newsOn(g)[0], kx = preKx(g, t);
+  const t = focusTeam(g), p = myPick(g), n = x => sg(t == g.h.ab ? x : -x), d = dayMove(g, t), way = (t == g.h.ab ? -1 : 1) * (g.mk - g.mk0), top = newsOn(g)[0], kx = preKx(g, t);
   const cell = (name, v, age) => `<p><b class="v">${v}</b><small>${name}${age ? `, ${age}` : ''}</small></p>`;
-  return `<li class="wr" data-d="w${g.id}" style="${tone(t)}"><button class="who2" data-jump="${g.id}">${disc(team(g, t))}<span><b>${E(team(g, t).nm)} <span class="wide">${sg(numberOn(g, t))}</span></b><small>${E(where(g, t))}, ${short(g.t)}</small></span></button>
-<div class="wc">${cell('Market', n(g.mk), bookAt(g))}${cell('Books', pc(bookCover(g, t)), '')}${cell('Polymarket', pc(pmCover(g, t)), pmAge(g))}${cell('Kalshi', kx == null ? 'None' : pc(kx), kx == null ? '' : kxAge(g))}</div>
-<div class="ww"><span class="win">${spark(g, t)}</span><p><b class="v">${pc(winNow(g, t))}</b><small>to win${d == null ? '' : `<br>${Math.abs(d) < .05 ? 'flat' : moved(d)} in 24h`}</small></p></div>
+  return `<li class="wr" data-d="w${g.id}" style="${tone(t)}"><button class="jp" data-jump="${g.id}">${Parts.tile({ small: true, quiet: !p, name: team(g, t).nm, number: sg(numberOn(g, t)), note: `${where(g, t)}, ${short(g.t)}`, units: p?.units, tone: tone(t), logo: disc(team(g, t)) })}</button>
+<div class="wc">${cell('Market', n(g.mk), bookAt(g))}${cell('Books', pc(bookCover(g, t)), bookAt(g))}${cell('Polymarket', pc(pmCover(g, t)), pmAge(g))}${cell('Kalshi', kx == null ? 'None' : pc(kx), kx == null ? '' : kxAge(g))}</div>
+<div class="ww"><span class="win">${spark(g, t)}</span><p><b class="v">${pc(winNow(g, t))}</b><small>to win${pmAge(g) && `, ${pmAge(g)}`}${d == null ? '' : `<br>${Math.abs(d) < .05 ? 'flat' : moved(d)} in 24h`}</small></p></div>
 ${way || top ? `<div class="wn">${way ? `<p><b>Line moved ${points(Math.abs(way))} ${carded(g) ? wayWord(way) : `toward ${way > 0 ? t : opp(g, t).ab}`}</b> from ${n(g.mk0)} ${stampET(D.stamp)}</p>` : ''}${top ? `<p>${story(top)} <span class="mu">${agoText(top.at)}</span></p>` : ''}</div>` : ''}</li>`;
 }
 const story = x => `${x.kind == 'Injury' && x.team ? `${E(x.team)} ` : ''}${x.href ? `<a href="${E(x.href)}" target="_blank" rel="noopener noreferrer">${E(x.text)}</a>` : E(x.text)}`;

@@ -114,7 +114,7 @@ module.exports = [
     expect: {
       record: 'You 1-1, 3 units won The board 2-1, 2 units won', feeds: ['Polymarket live', 'Kalshi live', 'Sportsbooks live'], tiles: {},
       stakes: 'Your units 3 won 5 live 1 to come 1 lost',
-      yours: ['Your ATL On the number', 'Your CAR Covering by 0.5', 'Your CLE Covering by 6.5', 'Your NE Covering by 8.5'],
+      yours: ['Your pick ATL On the number', 'Your pick CAR Covering by 0.5', 'Your pick CLE Covering by 6.5', 'Your pick NE Covering by 8.5'],
     },
   },
   {
