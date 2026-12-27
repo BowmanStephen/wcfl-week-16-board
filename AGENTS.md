@@ -17,19 +17,17 @@ One static page, `index.html`, served by GitHub Pages from `main`. There's no bu
 
 ## Where things are
 
-- `rules.js`: units, legal mixes, stages and grading. Nothing about the page.
-- `watch.js`: the Watch place: price moves, ESPN news and injuries, and what you saw last time (`wcfl-watch-16`, never synced).
-- `card.js`: My picks, which the board opens on. The owner wants it simple: only their own picks, a line each, nothing to confirm, and nothing the board thinks. Leans go under Games.
-- `parts.js`: pick tile and its result, gap bar, price with its age, next kickoff. Watch, Live and Review draw a pick with the tile, so change how one looks here. Each one must read well with nothing passed in.
-- `index.html`: everything else. `PLACES` lists the three places and their views. A new view goes inside a place.
+- `rules.js`: units, legal cards, stages, grading and which headline comes first. Nothing about the page.
+- `watch.js`: the Watch place, which the board opens on: price moves, ESPN news and injuries, and what you saw last time (`wcfl-watch-16`, never synced).
+- `card.js`: the Card place.
+- `parts.js`: pick tile, gap bar, price with its age, units meter, next kickoff. Each one must read well with nothing passed in.
+- `index.html`: everything else. `PLACES` lists the five places and their views. A new view goes inside a place.
 - `sync.js` and `relay/api/picks.js`: picks shared between the owner's devices.
 - `weeks/`: one file per week. [weeks/README.md](weeks/README.md) says how to add one.
 
 ## Run it
 
 - `npm start`, then http://localhost:8016. It won't open straight from disk.
-- `npm install` once, then `npm test`, which runs every check there is. `npm test -- lint types` runs only the ones you name. If a tile or the record reads differently, update `tests/practice/moments.js`.
-- Read and change saved picks only through `readPick`, `setPick` and `dropPick`. Lint and types enforce it.
-- Fixing a bug? Add the check that would have caught it, in the order [docs/check.md](docs/check.md) gives.
-- In a browser test, stop the clock with `page.clock.install({time})` before `goto`, because most bugs show up near a kickoff. After a press, wait with `settle` from `tests/serve.js`: the page ignores presses for a moment after things move.
+- `npm install` once, then `npm test`. `npm run practice` plays a made-up Sunday; if a tile or the record reads differently, update `tests/practice/moments.js`.
+- In a browser test, stop the clock with `page.clock.install({time})` before `goto`, because most bugs show up near a kickoff. After a press, wait with `settle` from `tests/serve.js`: Card ignores presses for a moment after things move.
 - Look at 390 and 1280 wide, in light and dark.
