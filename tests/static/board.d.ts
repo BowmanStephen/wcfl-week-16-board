@@ -6,6 +6,8 @@ interface Game {
   id: string; lg: 'NFL' | 'CFB'; t: string;
   /** Set when the game won't count: canceled, or moved outside the contest's week. */
   off?: 'canceled' | 'postponed';
+  /** When the note, injuries, public betting, weather and models were refreshed, if after the week was put together */
+  at?: string;
   bowl: string; ven: string; city: string; h: Team; a: Team;
   /** The contest's number for the home side, and what it was on another site. */
   cs: number; ms: number; ho: number; ao: number; tot: number; hml: number; aml: number; open: string;

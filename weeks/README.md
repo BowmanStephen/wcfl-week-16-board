@@ -16,6 +16,15 @@ A name is used for good: picks are saved in the browser as `wcfl-week-<name>`. N
 | `bookTeams` | The odds feed's id for each home team |
 | `colors` | Two colors for every team |
 
+## Refreshing a week
+
+Sportsbook lines, prices, scores and news are live on the page. These aren't, so refresh them for games still to play:
+
+- `note`, `inj`, `pub`, `wx`, `ew`, `mod`, `fpi`, `books`, and DraftKings' `ms`, `ho`, `ao`, `tot`, `hml` and `aml`. Set `at` on the game to the time you gathered them.
+- `history`, and `polymarketAt`. End a game that has started at its last price before kickoff, and set its `k` to 1.
+
+Leave `cs`, `card`, `mk`, `p` and `linesAt` alone. Watch counts line moves from them.
+
 ## A game that's canceled or moved
 
 Edit its line in `games`, and refresh the board.

@@ -17,7 +17,7 @@ const CASES = {
     ok('then it leans Steelers, better than even', /Lean PIT (5[1-9]|6\d)\.\d% to cover/.test(await b.text(row)), await b.text(row));
     await b.tap(row);
     ok('the game says it switched, and when', /Lean: PIT \+2\.5, 2 units, switched from CAR Thu 2:\d\d PM/.test(await b.text(`#g${id('CAR')}`)), await b.text(`#g${id('CAR')} .top`));
-    ok('the note says which side it was written for', /Written when the board leaned CAR\. Six of seven/.test(await b.text(`#g${id('CAR')} .note`)), await b.text(`#g${id('CAR')} .note`));
+    ok('a note gathered after the switch is not called old', /Three of six/.test(await b.text(`#g${id('CAR')} .note`)) && !/Written when/.test(await b.text(`#g${id('CAR')} .note`)), await b.text(`#g${id('CAR')} .note`));
     await b.go('lean');
     ok('Leans has the new side with the same units', /Steelers \+2\.5.*switched from CAR.*2 units/.test(await b.text(lean)), await b.text(lean));
     await b.go('nfl'); await b.tap(`#g${id('CAR')} [data-s=PIT]`);
@@ -47,6 +47,10 @@ const WITH = {
     ok('still your Panthers, and the game says the board disagrees', /Your CAR .*board leans PIT/.test(await b.text(row)), await b.text(row));
     await b.go('card'); ok('My picks only shows yours', /Panthers −2\.5/.test(await b.text()) && !/PIT|lean/.test(await b.text()), await b.text());
     ok('your save is as it was', (await b.saved())['pick:' + id('CAR')] == 'CAR', await b.saved());
+  }],
+  'the market turns after the note was written': [{ now: SUNDAY }, async b => {
+    await b.go('nfl'); await turn(b, TURNED); await b.tap(row);
+    ok('the note says which side it was written for', /Written when the board leaned CAR\. Three of six/.test(await b.text(`#g${id('CAR')} .note`)), await b.text(`#g${id('CAR')} .note`));
   }],
   'an old line moves nothing': [{ now: SUNDAY, feeds: { down: true } }, async b => {
     await b.go('nfl');
