@@ -51,6 +51,4 @@ Under both, one line says whether your picks are shared between devices. Those s
 
 ## What breaks
 
-1. **It says you're covering from an old score.** With the score feed down, an entry still reads "Covering by 0.5" long after Live has stopped saying so. Ticket 60.
-2. **The season doesn't say when your own game has no score.** It counts the games the board leaned on, and leaves out an entry of yours on any other game. Ticket 61.
-3. **Three more, found on Dec 27.** A changed number says the board wasn't open near kickoff. Clearing the answer box moves the question to another game. An entry with no size says 0 units won. These are being fixed now.
+1. **The season doesn't say when your own game has no score.** It counts the games the board leaned on, and leaves out an entry of yours on any other game. Ticket 61.

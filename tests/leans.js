@@ -22,7 +22,7 @@ const CASES = {
     await b.tap(`${lean} [data-t=PIT]`);
     ok('taking it brings its 2 units', (await b.saved())['more:' + id('CAR')].units == 2, await b.saved());
     await b.go('watch');
-    ok('Watch lists the new side', /Steelers \+2\.5/.test(await b.text(`[data-d=w${id('CAR')}]`)), await b.text(`[data-d=w${id('CAR')}]`));
+    ok('Watch lists the new side', /Steelers vs Panthers.*\+2\.5/s.test(await b.text(`[data-d=w${id('CAR')}]`)), await b.text(`[data-d=w${id('CAR')}]`));
   },
   async 'it switches back if the market does'(b) {
     await b.go('nfl'); await turn(b, TURNED); await turn(b, { PIT: 3.5 });

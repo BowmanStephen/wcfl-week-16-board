@@ -631,6 +631,8 @@ if(game?.isConnected&&(!a.isConnected||a.disabled))game.focus({preventScroll:tru
 // A reason being typed in the headline carries on in the slip, where the same pick has the same field.
 else if(head&&!a.isConnected){const r=a.dataset.r&&$('#r'+a.id.slice(1));if(r){const at=a.selectionStart;r.focus();r.setSelectionRange(at,at)}else $('.hl')?.focus({preventScroll:true})}
 else if(li&&!a.isConnected)$(`[data-d="${li.replace('s','m')}"]`)?.focus({preventScroll:true})
+// A game that stops leading Live markets still has its own row there.
+else if(a.dataset.d&&a.dataset.go&&!a.isConnected)$(`[data-d="row-${a.dataset.go}"] button`)?.focus({preventScroll:true})
 // A game that leaves the view hands the keyboard to the next one down.
 else if(game&&!game.isConnected)(after.slice(after.indexOf(game)).find(x=>x.isConnected)||$('#nav [aria-current]'))?.focus({preventScroll:true})};
 // Games get shorter and change places when they kick off, end, or trade places. Hold the page still around what you're looking at:
