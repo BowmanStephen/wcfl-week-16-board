@@ -408,6 +408,22 @@ const rules = {
     const L = Object.values(await a.picks()).map(p => p.side).sort(); saw(1);
     if (!same(L, ['CAR', 'KC', 'NYJ'])) say('A second tab wipes picks', `CAR, KC and NYJ were picked, and ${L} are saved`);
     await a.close();
+    // A link of picks can be undone, but only what the link did. An older board had no such links, so there is nothing to press there.
+    const link = '#put=16/UNLV-4.5x5,PIT+2.5x5', took = b => Object.values(b).map(p => `${p.side} ${p.units}`).sort(), undo = p => p.locator('main button', { hasText: /^Undo$/ });
+    const c = await open({ picks: allIn({ NE: 1, KC: 2 }) }), put = async h => { await c.page.evaluate(h => { location.hash = h }, h); await c.pass(900) };
+    await put(link);
+    if (same(took(await c.picks()), ['PIT 5', 'UNLV 5'])) {
+      const y = await c.tab(); await y.ready(); await y.view((await y.views()).find(nfl)); await y.page.locator('#list [data-s=CAR]').click(); await y.pass(900); await y.page.locator('#list [data-s=NYJ]').click(); await y.pass(900);
+      const elsewhere = took(await c.picks()); await undo(c.page).click(); const left = took(await c.picks()); saw(1);
+      if (!same(left, ['CAR 5', 'KC 2', 'NYJ null'])) say('Undoing a link loses what another tab changed since', `${elsewhere} were saved, and Undo left ${left}`);
+      await c.close();
+      // Ten units is the most there can be, whichever Undo is still on the page.
+      const d = await open({ picks: allIn({ KC: 1 }) }); await d.view((await d.views()).find(isMine)); await d.page.locator('#list button', { hasText: 'Chiefs' }).first().click(); await d.pass(900);
+      await d.page.locator('#list button', { hasText: /^Remove/ }).click(); await d.pass(900); await d.page.evaluate(h => { location.hash = h }, link); await d.pass(900);
+      if (await undo(d.page).count()) await undo(d.page).last().click(); const units = Object.values(await d.picks()).reduce((n, p) => n + p.units, 0); saw(1);
+      if (units > 10) say('An Undo from before a link goes past ten units', `${units} units: ${took(await d.picks())}`);
+      await d.close();
+    } else await c.close();
     // Typing in a field, or emptying it, leaves you in that field.
     for (const [time, picks, scores] of [[TIMES.night, nine, {}], [TIMES.late, allIn(nine), { PIT: [24, 17, true], ATL: [10, 30, true], KC: [20, 23, true] }]]) {
       const t = await open({ time, picks, feed: newFeed({ scores }) }); await t.pass(12000);

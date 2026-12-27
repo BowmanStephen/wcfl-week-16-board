@@ -10,6 +10,7 @@ let linked = null; // what a link of picks just did, and what was here before it
 
 const byId = id => D.games.find(g => g.id == id), nameOf = (g, s) => E(team(g, s).nm);
 const mine = () => D.games.filter(g => myPick(g));
+const samePick = (a, b) => JSON.stringify(a) == JSON.stringify(b);
 const contestNumber = (g, s) => Rules.numberFor(sideOf(g, s), g.cs);
 // The number a side is judged on: yours if you picked it, and Splash's if you didn't.
 const numberOn = (g, s) => { const p = myPick(g); return p?.side == s ? p.number : contestNumber(g, s) };
@@ -81,17 +82,20 @@ function takeLink() {
   if (!L) { linked = { says: "That link's picks don't fit this week, so nothing changed." }; return true }
   const same = x => { const p = myPick(x.g); return p?.side == x.side && p.number == x.number && p.units == x.units };
   if (mine().length == L.length && L.every(same)) { linked = { says: 'These picks were already here.' }; return true }
-  const was = D.games.map(g => ({ g, p: myPick(g) }));
+  const was = D.games.map(g => ({ g, p: myPick(g), put: null })); // put: what the link leaves there
+  gone = null; // the card it was removed from has been replaced
   linked = { says: `${L.length == 1 ? '1 pick' : `${L.length} picks`} put in from your link.`, was };
   pi.state.change(d => {
     for (const { g } of was) if (!L.some(x => x.g == g)) dropPick(d, g);
     for (const x of L) if (!same(x)) setPick(d, x.g, { side: x.side, number: x.number, units: x.units, at: null });
+    for (const x of was) Object.assign(x, { put: readPick(d, x.g) });
   });
   return true;
 }
+// Takes back only what the link did. A pick changed since then, in another tab or on another device, stays as it is.
 function undoLink() {
   const { was } = linked; linked = null; movedAt = Date.now();
-  pi.state.change(d => { for (const { g, p } of was) if (p) setPick(d, g, p); else dropPick(d, g) });
+  pi.state.change(d => { for (const { g, p, put } of was) if (samePick(readPick(d, g), put)) p ? setPick(d, g, p) : dropPick(d, g) });
   $('#nav [aria-current]').focus({ preventScroll: true });
 }
 
