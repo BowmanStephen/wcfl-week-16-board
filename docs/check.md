@@ -12,6 +12,8 @@ Give it a wrong case and watch it fail. `node tests/record.js` does this on ever
 
 `node tests/plan.js` checks everything the first plan and its 47 tickets promised, one check each. It also lists what's missing or only partly there, and fails if one of those gets built and the list isn't updated. `node tests/plan.js --break` breaks a copy of the board for each promise and fails if a check doesn't notice.
 
+`node tests/flows.js` reaches every state on the maps for Find, Live and Review, and fails if a map and the board disagree. When you add a state, add it to both.
+
 ## 3. Three agents who didn't write the change
 
 Give each its own clone, the goal in the owner's words and the flow's page. Don't tell them what earlier rounds found.

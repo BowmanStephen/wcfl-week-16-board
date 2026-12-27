@@ -7,68 +7,12 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs'), path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { HOST, serve, go, settle } = require('./serve.js');
+const { Moments: { THURSDAY, SUNDAY, PLAYING, OVER }, week, id, entry, pick, final, kickoff, line, open, week17 } = require('./open.js');
+const { settle } = require('./serve.js');
 const Rules = require('../rules.js');
-const week = require('../weeks/16.json');
 
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const breaking = process.argv.includes('--break'), at = process.argv.indexOf('--shots'), shots = at > 0 && process.argv[at + 1];
-const game = ab => week.games.find(g => g.a.ab == ab || g.h.ab == ab), id = ab => game(ab).id;
-const number = ab => ab == game(ab).h.ab ? game(ab).cs : -game(ab).cs;
-
-// Thursday before the first game, Sunday an hour before the 1 PM games, and the night after the last one.
-const THURSDAY = '2026-12-24T19:00:00Z', SUNDAY = '2026-12-27T17:00:00Z', PLAYING = '2026-12-27T19:20:00Z', OVER = '2026-12-29T06:30:00Z';
-const entry = (ab, units, reason = '', n = number(ab)) => ({ ['pick:' + id(ab)]: ab, ['more:' + id(ab)]: { side: ab, units, reason, number: n, at: 1 } });
-const pick = (ab, units, reason = '') => ({ ['pick:' + id(ab)]: ab, ['more:' + id(ab)]: { side: ab, units, reason, number: null, at: null } });
-const final = (ab, away, home) => ({ ['final:' + id(ab)]: [away, home] });
-const kickoff = (ab, chance) => { const home = ab == game(ab).h.ab; return { ['kick:' + id(ab)]: { number: home ? number(ab) : -number(ab), home: home ? chance : 1 - chance, at: Date.parse(game(ab).t) - 30000 } } };
-const line = ab => `[data-d=s${id(ab)}]`;
-
-// Opens the board. `feeds.home` moves a home team's market line, `feeds.scores` is [away, home, period, clock] by away team, and `feeds.down` cuts everything.
-async function open(browser, { now, save = {}, feeds = {}, files = {}, width = 390, link = '', view }) {
-  const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: shots ? 2 : 1 });
-  await serve(context, files);
-  const head = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-  const feed = (url, make) => context.route(url, route => feeds.down ? route.abort() : route.request().method() == 'OPTIONS' ? route.fulfill({ status: 204, headers: head }) : route.fulfill({ headers: head, json: make(new URL(route.request().url())) }));
-  await feed('https://clob.polymarket.com/**', () => Object.fromEntries(week.games.flatMap(g => {
-    const m = week.markets[g.id], h = week.history[g.id];
-    return [[m.w, String(h.h.at(-1)[1] / 1000)], ...m.c.map(([spread, token, home]) => { const p = (h.c.find(r => r[0] == spread)?.[1] ?? 500) / 1000; return [token, String(home ? p : 1 - p)] })];
-  })));
-  await feed('https://gamma-api.polymarket.com/**', url => ({ events: url.searchParams.getAll('slug').flatMap(slug => {
-    const g = week.games.find(g => week.markets[g.id].s == slug), s = g && feeds.scores?.[g.a.ab];
-    return s ? [{ slug, score: `${s[0]}-${s[1]}`, period: s[2] || 'FT', elapsed: s[3] || '', live: !!s[2], ended: !s[2] }] : [];
-  }) }));
-  await feed('https://api.actionnetwork.com/**', url => ({ games: week.games.filter(g => week.bookTeams[g.h.ab] && (g.lg == 'NFL') == url.pathname.endsWith('/nfl')).map(g => {
-    const n = feeds.home?.[g.h.ab] ?? g.mk, side = (side, value) => ({ side, value, odds: -110 });
-    return { home_team_id: week.bookTeams[g.h.ab], start_time: g.t, markets: Object.fromEntries([68, 69, 71, 75, 79, 123].map(b => [b, { event: { spread: [side('home', n), side('away', -n)] } }])) };
-  }) }));
-  await context.addInitScript(s => { if (!localStorage.getItem('set')) { localStorage.setItem('set', 1); localStorage.setItem('wcfl-week-16', s) } Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t } } }) }, JSON.stringify(save));
-  const page = await context.newPage(), errors = [];
-  page.setDefaultTimeout(5000);
-  page.on('pageerror', e => errors.push(e.message));
-  await page.clock.install({ time: new Date(now) });
-  const ready = () => page.waitForFunction(() => WEEK && !polling && !News.busy);
-  const b = {
-    page, feeds, errors,
-    load: async (link = '') => { await page.goto(HOST + '/' + link); await ready() },
-    pass: async ms => { await page.clock.runFor(ms); await ready() },
-    tap: async q => { await settle(page); await page.locator(q).first().click() },
-    text: async (q = '#list') => (await page.locator(q).allInnerTexts()).join(' ').replace(/\s+/g, ' '),
-    go: view => go(page, view),
-    saved: () => page.evaluate(() => JSON.parse(localStorage.getItem('wcfl-week-16'))),
-    // Whether something is on the screen without scrolling to it.
-    inView: q => page.locator(q).first().evaluate(e => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 }),
-    close: () => context.close(),
-  };
-  await b.load(link);
-  if (view) await b.go(view);
-  return b;
-}
-
-const week17 = () => {
-  const g = { ...game('CAR'), id: '17-CAR', t: '2027-01-03T18:00Z' }, one = o => ({ '17-CAR': o[id('CAR')] });
-  return { 'weeks/index.json': '{"weeks":["16","17"]}', 'weeks/17.json': JSON.stringify({ ...week, title: 'Week 17', games: [g], history: one(week.history), markets: one(week.markets), kalshi: {} }) };
-};
 const losing = { ...entry('CAR', 2, 'Right side of the 3'), ...kickoff('CAR', .553), ...final('CAR', 18, 20), ...entry('TEN', 1), ...kickoff('TEN', .56), ...final('TEN', 14, 28), ...entry('NYJ', 1, 'Home number'), ...kickoff('NYJ', .47), ...final('NYJ', 17, 24), ...pick('KC', 2), ...final('SF', 27, 20) };
 const ten = { ...pick('UNLV', 2), ...pick('CAR', 2), ...pick('UNC', 1), ...pick('KC', 1), ...pick('MINN', 1), ...pick('ATL', 1), ...pick('NYJ', 1), ...pick('TEN', 1) };
 
@@ -230,8 +174,8 @@ const PROMISES = [
     see: () => spawnSync('node', ['--test', 'tests/relay.test.js'], { cwd: root }).status == 0 },
   { id: 'practice', part: 'Behind the page', says: 'A practice Sunday, scoring rules with tests, and a check that breaks the board on purpose', tickets: ['practice', 'rules', 'break'], is: 'made',
     see: () => spawnSync('node', ['--test', 'tests/rules.test.js'], { cwd: root }).status == 0 && /practice/.test(read('package.json')) && fs.existsSync(path.join(root, 'tests/practice/run.js')) && /planted/.test(read('tests/record.js')) },
-  { id: 'workflow', part: 'Behind the page', says: 'Each place goes through all eight steps of the workflow', tickets: ['life', 'three'], is: 'partly', note: 'Only Card did. Find, Live and Review were built and tested straight from tickets, so they have no state map and no three-agent check.',
-    see: () => fs.existsSync(path.join(root, 'docs/flows/card.md')) && fs.existsSync(path.join(root, 'docs/check.md')), gap: () => ['find', 'live', 'review'].every(p => fs.existsSync(path.join(root, `docs/flows/${p}.md`))) },
+  { id: 'workflow', part: 'Behind the page', says: 'Each place goes through all eight steps of the workflow', tickets: ['life', 'three'], is: 'partly', note: 'Find, Card, Live and Review each have a map of their states, and each has been tried for breaks. Only Card also had three versions to choose from and three agents checking it.',
+    see: () => ['find', 'card', 'live', 'review'].every(p => fs.existsSync(path.join(root, `docs/flows/${p}.md`))) },
 ];
 
 // Runs one promise against the board, or against a copy with one thing broken.
@@ -243,7 +187,7 @@ async function check(browser, p, wrong) {
     const e = b.page.locator(q).first(); await e.evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - 90)); const r = await e.boundingBox();
     await b.page.screenshot({ ...type, clip: { x: 0, y: Math.max(0, r.y - 10), width: b.page.viewportSize().width, height: Math.min(r.height + 20, 844 - Math.max(0, r.y - 10)) } }) };
   try {
-    if (p.open) { b = await open(browser, { ...p.open, feeds: structuredClone(p.open.feeds || {}), files }); b.files = files; b.snap = picture }
+    if (p.open) { b = await open(browser, { ...p.open, scale: shots ? 2 : 1, feeds: structuredClone(p.open.feeds || {}), files }); b.files = files; b.snap = picture }
     const see = !!await p.see(b);
     if (p.open && !p.shotFirst) await picture(p.shot);
     const gap = p.gap && !wrong ? !!await p.gap(b) : false;
