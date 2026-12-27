@@ -18,7 +18,7 @@ const PROMISES = [
   // --- One pick, start to finish
   { id: 'lean', part: 'A pick\u2019s week', says: 'A lean belongs to the board until you take it', tickets: ['leans'], is: 'made',
     open: { now: THURSDAY, view: 'lean' }, shot: '#list', shotFirst: true, broken: ['index.html', 'data-take="1"', 'data-nope="1"'],
-    see: async b => { const was = await b.text(); await b.snap('#list'); await b.go('card'); const none = await b.text(); await b.go('lean'); await b.tap('[data-take]'); await b.go('card'); return /aren't your picks unless you take them/.test(was) && /No picks yet/.test(none) && /Panthers/.test(await b.text(line('CAR'))) } },
+    see: async b => { const was = await b.text(); await b.snap('#list'); await b.go('card'); const none = await b.text(); await b.go('lean'); await b.tap('[data-take]'); await b.go('card'); return /aren't your picks unless you take them/.test(was) && /No picks here/.test(none) && /Panthers/.test(await b.text(line('CAR'))) } },
   { id: 'lean-moves', part: 'A pick\u2019s week', says: 'A lean can change with the market', tickets: [], is: 'made',
     open: { now: THURSDAY, feeds: { home: { PIT: -3 } }, view: 'nfl' }, shot: `#g${id('CAR')}`, broken: ['rules.js', 'chance < .495 ? other : side', 'side'],
     see: async b => /Lean PIT/.test(await b.text(`#g${id('CAR')}`)) },
@@ -43,7 +43,7 @@ const PROMISES = [
     open: { now: OVER, save: entry('PIT', 1), feeds: { scores: { CAR: [24, 10] } }, view: 'card' }, shot: '.sum', broken: ['card.js', "['lost', sum(x => x.state == 'lost'", "['lost', sum(x => x.state == 'won'"],
     see: async b => { const you = await b.text('.sum'); await b.go('lean'); return /You 0-1 The board 1-0/.test(you) && /1 lost/.test(you) && !/won/.test(you) && /the board is 1-0/.test(await b.text()) } },
   { id: 'separate', part: 'What the plan said was wrong', says: 'Your picks and the board\u2019s leans share one page', tickets: ['leans'], is: 'changed', note: 'They\u2019re apart since Dec 27. My picks has only yours, with the board\u2019s record beside your own. Its leans are under Games.',
-    open: { now: PLAYING, save: { ...entry('CAR', 2), ...entry('PHI', 1) }, view: 'card' }, shot: '#list', broken: ['card.js', '<p class="foot">${add}', '<p class="foot">The board leans${add}'],
+    open: { now: PLAYING, save: { ...entry('CAR', 2), ...entry('PHI', 1) }, view: 'card' }, shot: '#list', broken: ['card.js', 'return `${link}${summary(L)}', 'return `The board leans${link}${summary(L)}'],
     see: async b => await b.page.locator('#list li').count() == 2 && !/lean|edge/i.test(await b.text()) },
   { id: 'best-rule', part: 'What the plan said was wrong', says: 'Your best rule sits on the games it fits, with the evidence one tap away', tickets: ['proof'], is: 'made',
     open: { now: THURSDAY, view: 'best' }, shot: `#g${id('UNLV')}`, broken: ['index.html', "if(x<1)return'';const [size", "if(x<9)return'';const [size"],

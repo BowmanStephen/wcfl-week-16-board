@@ -180,8 +180,7 @@ html{scroll-padding:76px 0 24px}
 .ms{display:flex;flex-wrap:wrap;gap:0 14px;font-size:15px}.ms span{white-space:nowrap}.ms b{font-size:20px}
 .fx{padding:0 0 14px 53px}.fg{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px}.fg b{font-weight:600}.gb{flex:none;position:relative;width:84px;height:8px;margin-left:auto;border-radius:4px;background:var(--sunk)}.gb::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;margin-left:-1px;border-left:2px solid var(--tx)}.gb i{position:absolute;top:0;bottom:0;background:var(--mu)}.gb .up{background:var(--c2);border-radius:0 4px 4px 0}.gb .dn{border-radius:4px 0 0 4px}
 .fc{display:grid;grid-template-columns:1fr 1fr 1.25fr .9fr;gap:8px}.fc b{display:block;font-size:17px;line-height:1.3}.fc small{display:block;color:var(--mu);font-size:13px;line-height:1.3}
-.go,.gh{min-height:48px;padding:0 24px;border:0;border-radius:99px;background:var(--tx);color:var(--bg);font-weight:700}.gh{background:none;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}
-.none h2{margin-top:8px}.none .go{margin-top:16px}.foot{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin-top:18px}.bk{display:block;margin:-10px 0 12px}
+.none h2{margin-top:8px}.foot{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin-top:18px}.bk{display:block;margin:-10px 0 12px}
 .sz{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px}.sz button,.nu button{min-height:44px;border:0;border-radius:10px;background:var(--sunk);font-weight:750;font-size:17px}.sz [aria-pressed=true]{background:var(--tx);color:var(--bg)}.sz :disabled{opacity:.4;cursor:default}
 .nu{display:flex;align-items:center;gap:4px;color:var(--mu)}.nu button{min-width:44px;padding:0 4px;font-size:15px;color:var(--tx)}.nu b{min-width:64px;font-size:20px;text-align:center;color:var(--tx)}
 .lk{min-height:44px;padding:0;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -648,7 +647,7 @@ $('#nosave').textContent=pi.state.ok?'':"This browser isn't saving your picks. W
 }
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 // Links. The address says which place you're in and which game you opened: #find/nfl, #card, #find/live/CAR-PIT.
-// A game's link names its week too, so it still opens that game once a new week is up. Picks are never in it.
+// A game's link names its week too, so it still opens that game once a new week is up. Picks are never in it. Only a link of picks has them, and takeLink in card.js clears it.
 const tag=g=>g.a.ab+'-'+g.h.ab;
 const address=(v,g)=>location.pathname+(g||WEEK.id!=WEEKS.at(-1)?'?week='+WEEK.id:'')+'#'+[placeOf(v)[0],SLUG[v],g&&encodeURIComponent(tag(g))].filter(Boolean).join('/');
 // Links from when Live and Review were places of their own.
@@ -660,9 +659,9 @@ const inView=(v,g)=>!['pm','how','review','watch','card','lean'].includes(v)&&(v
 // The history entry remembers how far down you were and what was open, so Back and refresh land where you left.
 let saving;const keep=()=>{clearTimeout(saving);try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'')}catch{}};
 addEventListener('scroll',()=>{if(!D)return;clearTimeout(saving);saving=setTimeout(keep,250)},{passive:true});addEventListener('pagehide',()=>D&&keep());history.scrollRestoration='manual';
-function visit(v,g){gone=null;keep();try{history.pushState(null,'',address(v,g))}catch{}f=v;took=null;const top=$('#top').getBoundingClientRect().top<=0;draw();if(document.activeElement==document.body)$('#nav [aria-current]')?.focus({preventScroll:true});if(top&&!g)scrollTo(0,$('#top').nextElementSibling.offsetTop-64)}
+function visit(v,g){gone=linked=null;keep();try{history.pushState(null,'',address(v,g))}catch{}f=v;took=null;const top=$('#top').getBoundingClientRect().top<=0;draw();if(document.activeElement==document.body)$('#nav [aria-current]')?.focus({preventScroll:true});if(top&&!g)scrollTo(0,$('#top').nextElementSibling.offsetTop-64)}
 function pin(g){try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'',address(f,g))}catch{}}
-function arrive(){clearTimeout(saving);const l=readLink(),was=history.state;took=null;if(was?.open){openGames.clear();for(const i of was.open)openGames.add(i)}if(l?.g)openGames.add(l.g.id);f=l?.v||(Sync.linked?'review':'card');draw(); // a private link shows its answer on Review
+function arrive(){clearTimeout(saving);f='card';linked=null;const l=takeLink()?null:readLink(),was=history.state;took=null;if(was?.open){openGames.clear();for(const i of was.open)openGames.add(i)}if(l?.g)openGames.add(l.g.id);f=l?.v||(Sync.linked?'review':'card');draw(); // a private link shows its answer on Review
 const a=l?.g&&$('#g'+l.g.id);if(was?.y!=null)scrollTo(0,was.y);else if(a){a.scrollIntoView();a.focus({preventScroll:true})}else scrollTo(0,0)}
 addEventListener('popstate',()=>{if(!D)return;const w=new URLSearchParams(location.search).get('week');if(w&&w!=WEEK.id)location.reload();else arrive()});
 async function copyText(t){t=t.replaceAll('−','-');let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}

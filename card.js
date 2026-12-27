@@ -6,6 +6,8 @@ const editing = new Set(); // picks whose line is open
 let gone = null;  // the pick you just removed, while Undo is on offer
 let movedAt = 0;  // when a tap last moved what's on the page
 
+let linked = null; // what a link of picks just did, and what was here before it, while Undo is on offer
+
 const byId = id => D.games.find(g => g.id == id), nameOf = (g, s) => E(team(g, s).nm);
 const mine = () => D.games.filter(g => myPick(g));
 const contestNumber = (g, s) => Rules.numberFor(sideOf(g, s), g.cs);
@@ -63,16 +65,46 @@ function summary(L) {
   return `<section class="sum" data-d="sum">${records ? `<p class="recs">${records}</p>` : ''}${Parts.meter({ picks, says: parts.map(([n, u]) => `<span><b class="wide v">${u}</b> ${n}</span>`).join(' ') })}${note ? `<p class="mu">${note}</p>` : ''}</section>`;
 }
 
+// A link can carry a whole card: #put=16/PIT+2.5x2,LV-3x1 is Steelers +2.5 for two and Raiders -3 for one. It works after kickoff too,
+// because the picks were made on Splash. What follows # never leaves the browser. It is all or nothing: one pick that doesn't fit this week and nothing changes.
+function readCard(text) {
+  const L = text.split(',').map(x => /^(.+?)([+-]\d+(?:\.5)?)x([1235])$/.exec(x)).map(m => m && { g: D.games.find(g => [g.a.ab, g.h.ab].includes(m[1])), side: m[1], number: +m[2], units: +m[3] });
+  const right = L.every(x => x?.g && Math.abs(x.number) < 60) && new Set(L.map(x => x.g)).size == L.length && L.reduce((n, x) => n + x.units, 0) <= 10;
+  return right ? L : null;
+}
+function takeLink() {
+  const m = /^#put=(\w+)\/(.+)$/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  let text = ''; try { text = decodeURIComponent(m[2]) } catch { linked = null } // not a link this board made, so it's refused below
+  const L = m[1] == WEEK.id ? readCard(text) : null;
+  if (!L) { linked = { says: "That link's picks don't fit this week, so nothing changed." }; return true }
+  const same = x => { const p = myPick(x.g); return p?.side == x.side && p.number == x.number && p.units == x.units };
+  if (mine().length == L.length && L.every(same)) { linked = { says: 'These picks were already here.' }; return true }
+  const was = D.games.map(g => ({ g, p: myPick(g) }));
+  linked = { says: `${L.length == 1 ? '1 pick' : `${L.length} picks`} put in from your link.`, was };
+  pi.state.change(d => {
+    for (const { g } of was) if (!L.some(x => x.g == g)) dropPick(d, g);
+    for (const x of L) if (!same(x)) setPick(d, x.g, { side: x.side, number: x.number, units: x.units, at: null });
+  });
+  return true;
+}
+function undoLink() {
+  const { was } = linked; linked = null; movedAt = Date.now();
+  pi.state.change(d => { for (const { g, p } of was) if (p) setPick(d, g, p); else dropPick(d, g) });
+  $('#nav [aria-current]').focus({ preventScroll: true });
+}
+
 function myPicks() {
-  const L = entries().sort((a, b) => Date.parse(a.g.t) - Date.parse(b.g.t)), left = D.games.some(g => !shutAt(g) && !myPick(g));
+  const L = entries().sort((a, b) => Date.parse(a.g.t) - Date.parse(b.g.t));
   const list = (title, A) => A.length ? `<h2 data-d="h-${title}">${title}</h2><ul class="sl" data-d="ul-${title}">${A.map(pickLine).join('')}</ul>` : '';
   const undo = gone && !myPick(gone.g) ? `<p class="al" data-d="gone" role="status"><b>Removed ${nameOf(gone.g, gone.p.side)}.</b><button data-x="back" data-i="${gone.g.id}">Undo</button></p>` : '';
-  const add = left && usedWithout(null) < 10 ? `<button class="${L.length ? 'gh' : 'go'}" data-f="all">Add a pick</button>` : '';
+  const link = linked ? `<p class="al" data-d="linked" role="status"><b>${linked.says}</b>${linked.was ? '<button data-x="unlink">Undo</button>' : ''}</p>` : '';
   // Review has nothing to say about this week until a pick is settled, but earlier weeks still add up.
   const look = L.some(x => x.stage == 'graded') ? '<button class="lk" data-f="review" data-look="week">Review the week</button>' : WEEKS.length > 1 ? '<button class="lk" data-f="review" data-look="season">See your season</button>' : '';
-  if (!L.length) return `${undo}<div class="none"><h2>${left ? 'No picks yet' : 'No picks this week'}</h2>${left ? `<p class="mu">Tap a side in any game and it shows up here.</p>${add}` : ''}</div>${look ? `<p class="foot">${look}</p>` : ''}`;
-  return `${summary(L)}${undo}${list('Playing', L.filter(x => x.stage == 'live'))}${list('Open', L.filter(x => x.stage == 'open'))}${list('Settled', L.filter(x => x.stage == 'graded').reverse())}
-<p class="foot">${add}${look}</p>`;
+  if (!L.length) return `${link}${undo}<div class="none"><h2>No picks here</h2><p class="mu">The picks you've put in on Splash show here, with how each one is doing.</p></div>${look ? `<p class="foot">${look}</p>` : ''}`;
+  return `${link}${summary(L)}${undo}${list('Playing', L.filter(x => x.stage == 'live'))}${list('Open', L.filter(x => x.stage == 'open'))}${list('Settled', L.filter(x => x.stage == 'graded').reverse())}${look ? `
+<p class="foot">${look}</p>` : ''}`;
 }
 
 // Tapping a side on a game picks it, tapping the other side switches, and tapping your side again removes it.
@@ -95,6 +127,8 @@ const ACTIONS = {
 // Things move when a pick is removed or put back, or a button opens another page, so a second tap this soon was meant for what used to be here.
 const bounced = () => Date.now() - movedAt < 500;
 function cardTap(b) {
+  if (b.dataset.x == 'unlink') return undoLink();
+  linked = null;
   const { x, i } = b.dataset, g = byId(i);
   if (x != 'back' && (shutAt(g) || !myPick(g))) return draw();
   if (x != 'back') gone = null;

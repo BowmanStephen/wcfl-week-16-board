@@ -13,8 +13,8 @@ const edit = (b, ab) => b.tap(`${line(ab)} .who2`), count = b => b.page.locator(
 const TESTS = {
   async 'take, switch and untake'(browser) {
     const b = await open(browser, { now: THURSDAY });
-    ok('the board opens on My picks, and it is empty', /^No picks yet/.test(await b.text()), await b.text());
-    await b.tap('[data-f=all]'); ok('Add a pick goes to every game', await b.page.locator('article').count() == week.games.length);
+    ok('the board opens on My picks, and it is empty', /^No picks here/.test(await b.text()), await b.text());
+    ok('and it does not ask for any', !await b.page.locator('#list button').count(), await b.text()); await b.go('all');
     await b.tap(side('PIT')); let p = await moreOf(b, 'PIT');
     ok('one tap is a pick: one unit, at the number now', p.side == 'PIT' && p.units == 1 && p.number == number('PIT') && p.at > 0, p);
     await b.tap(side('CAR')); p = await moreOf(b, 'CAR');
@@ -49,14 +49,30 @@ const TESTS = {
     await b.pass(1000); await b.go('watch'); await b.go('card'); ok('Undo goes once you leave the page', !await b.page.locator('[data-x=back]').count()); await b.close();
   },
 
-  async 'a second tap after Add a pick'(browser) {
-    const b = await open(browser, { now: THURSDAY, save: card }), add = await (await b.page.locator('[data-f=all]').scrollIntoViewIfNeeded(), b.page.locator('[data-f=all]')).boundingBox(), x = add.x + 20, y = add.y + 10;
-    const picks = async () => Object.keys(await b.saved()).filter(k => k.startsWith('pick:')).length;
+  async 'a second tap after Review the week'(browser) {
+    const b = await open(browser, { now: OVER, save: { ...card, ...final('CAR', 20, 18) } }), button = b.page.locator('[data-f=review]'); await button.scrollIntoViewIfNeeded();
+    const at = await button.boundingBox(), x = at.x + 20, y = at.y + 10, here = () => b.page.evaluate(() => f);
     await b.page.mouse.click(x, y);
-    // Put a side exactly under the finger, and tap again after the usual wait is over. A redraw moves it away, so do it each time.
-    const under = () => b.page.evaluate(([x, y]) => { const e = [...document.querySelectorAll('.side:enabled')].find(e => !myPick(byId(e.dataset.g))); Object.assign(e.style, { position: 'fixed', left: x - 30 + 'px', top: y - 30 + 'px', zIndex: 99 }) }, [x, y]);
-    await b.page.clock.runFor(900); await under(); await b.page.mouse.click(x, y); ok('picks nothing, however slow the phone', await picks() == 4, await picks());
-    await b.page.clock.runFor(1500); await under(); await b.page.mouse.click(x, y); ok('and the same spot works again soon after', await picks() == 5, await picks()); await b.close();
+    // Put a button exactly under the finger, and tap again after the usual wait is over. A redraw moves it away, so do it each time.
+    const under = () => b.page.evaluate(([x, y]) => Object.assign(document.querySelector('.bk').style, { position: 'fixed', left: x - 30 + 'px', top: y - 30 + 'px', zIndex: 99 }), [x, y]);
+    await b.page.clock.runFor(900); await under(); await b.page.mouse.click(x, y); ok('does nothing, however slow the phone', await here() == 'review', await here());
+    await b.page.clock.runFor(1500); await under(); await b.page.mouse.click(x, y); ok('and the same spot works again soon after', await here() == 'card', await here()); await b.close();
+  },
+
+  async 'a link of picks'(browser) {
+    const link = '#put=16/UNLV-4.5x1,PIT%2B2.5x2,SF-3.5x2,LV-3x1', feeds = { scores: { CAR: [10, 7, 'Q2', '1:10'] } };
+    const b = await open(browser, { now: PLAYING, save: { ...entry('CAR', 1), ...entry('NE', 1), ...final('SDSU', 25, 47) }, feeds, link });
+    ok('puts in the whole card, after kickoff too', await count(b) == 4 && /4 picks put in from your link/.test(await b.text()) && /1 won 2 live 3 to come/.test(await b.text('.sum')) && /Short by 0\.5/.test(await b.text(line('CAR'))), await b.text());
+    ok('and leaves the address', !/put/.test(b.page.url()), b.page.url());
+    await b.tap('[data-x=unlink]'); ok('Undo brings back what was there', await count(b) == 2 && /Panthers −2\.5.*Patriots/.test(await b.text()), await b.text());
+    await b.load(link); await b.load(); ok('a refresh keeps the picks', await count(b) == 4 && !/from your link/.test(await b.text()), await b.text());
+    const was = JSON.stringify(await b.saved()); await b.page.evaluate(h => { location.hash = h }, link); await b.pass(100);
+    ok('opening it again changes nothing', /already here/.test(await b.text()) && JSON.stringify(await b.saved()) == was, await b.text());
+    for (const bad of ['15/PIT+2.5x2', '16/PIT+2.5x2,XYZ+3x1', '16/PIT+2.5x2,CAR-2.5x1', '16/PIT+2.5x4', '16/PIT+2.5x5,SF-3.5x5,LV-3x1', '16/%', '16/PIT+2.5x2,<b>']) {
+      await b.page.evaluate(h => { location.hash = h }, '#put=' + bad); await b.pass(100);
+      ok(`one that doesn't fit is refused: ${bad}`, /nothing changed/.test(await b.text()) && JSON.stringify(await b.saved()) == was, await b.text());
+    }
+    ok('no errors', !b.errors.length, b.errors); await b.close();
   },
 
   async 'kickoff'(browser) {
