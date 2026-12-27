@@ -108,17 +108,18 @@ async function open(browser, { root = path.join(__dirname, '../..'), time = TIME
           await b.view([place]);
           const subs = await names('#sub button').catch(() => []);
           if (subs.length) for (const s of subs) out.push([place, s]); else out.push([place]);
+          if (await page.locator('#list [data-f=review]').count()) out.push([place, 'Review']); // a button at the foot of My picks
         }
         return out;
       },
       async view([place, sub]) {
         const press = async (q, name) => { const L = page.locator(q), names = await L.evaluateAll(L => L.map(e => (e.firstChild?.textContent || '').trim())), i = names.indexOf(name); if (i >= 0) await L.nth(i).evaluate(e => e.click()) };
-        await press('#nav button', place); if (sub) await press('#sub button', sub);
+        await press('#nav button', place); if (sub == 'Review' && await page.locator('#list [data-f=review]').count()) { await page.locator('#list [data-f=review]').evaluate(e => e.click()); await b.pass(900) } else if (sub) await press('#sub button', sub);
         await page.waitForTimeout(20);
       },
-      // Open every game and every panel on the view, up to `most` games.
+      // Open every game, pick and panel on the view, up to `most` of each.
       async unfold(most = 99) {
-        await page.evaluate(most => { for (let i = 0; i < most; i++) { const r = document.querySelector('#list .row[aria-expanded=false]'); if (!r) break; r.click() } document.querySelectorAll('details').forEach(d => d.open = true) }, most);
+        await page.evaluate(most => { for (let i = 0; i < most; i++) { const r = document.querySelector('#list .row[aria-expanded=false]'); if (!r) break; r.click() } for (let i = 0; i < most; i++) { const p = document.querySelector('#list [data-x=edit][aria-expanded=false]'); if (!p) break; p.click() } document.querySelectorAll('details').forEach(d => d.open = true) }, most);
       },
       text: q => page.evaluate(q => [...document.querySelectorAll(q)].map(e => e.innerText).join('\n'), q),
     };

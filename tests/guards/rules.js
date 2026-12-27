@@ -10,6 +10,7 @@ const idOf = ab => game(ab).id, nameOf = id => { const g = week.games.find(g => 
 const same = (a, b) => JSON.stringify(a) == JSON.stringify(b);
 const squash = t => t.replace(/\s+/g, ' ').trim();
 const where = v => v.join(' > ');
+const isMine = v => /^(Card|My picks)$/.test(v[0]) && !v[1]; // the page with your own picks. It was called Card once
 const changed = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(i => !same(a[i], b[i]));
 const each = (L, run) => Promise.all(L.map(run));
 
@@ -193,14 +194,7 @@ const rules = {
       saw(looked); if (bad.length) say('A price has no time on it', `${where(v)}: ${bad[0]}`);
     }
     await old.close();
-    // The number you're about to lock in says when it was read, and a list to pick from holds only games you can pick.
-    const lock = await open({ picks: { ...nine, KC: 3 } });
-    for (const v of await lock.views()) {
-      await lock.view(v);
-      const bare = await lock.page.evaluate(() => { const e = [...document.querySelectorAll('.hl button')].find(e => /^It's in/.test(e.innerText)); return e && [!!/Splash number[^.]*\d ?[AP]M\b/.test(e.closest('.hl').innerText), e.closest('.hl').innerText] });
-      if (bare) { saw(1); if (!bare[0]) say("The number you're about to lock in doesn't say how old it is", squash(bare[1]).slice(0, 120)) }
-    }
-    await lock.close();
+    // A list to pick from holds only games you can pick.
     const shut = await open({ time: TIMES.playing });
     for (const v of (await shut.views()).filter(v => /^(edges|best)/i.test(v.at(-1)))) {
       await shut.view(v); saw(1); const over = await shut.page.evaluate(() => [...document.querySelectorAll('#list article')].map(a => a.innerText).filter(t => /closed|started|Q\d|Final|No score/i.test(t.slice(0, 80)))[0]);
@@ -277,11 +271,11 @@ const rules = {
     const only = saw1.filter(x => !never.includes(x)); saw(only.length);
     if (only.length && !only.some(x => later.includes(x))) say('The price seen at kickoff is gone after a refresh', `${[...new Set(only)]}`);
     // Undo has to outlive kickoff, however early the press was.
-    for (const [time, wait] of [['2026-12-27T17:59:30Z', 60e3], ['2026-12-27T17:44:00Z', 17 * 60e3]]) for (const press of [/^(It's in|Not in yet|Mark .* in)/i, /^(×|Drop|Remove)/]) {
-      const b = await open({ time, picks: { CAR: 2 } }), card = (await b.views()).find(v => v[0] == 'Card'); await b.view(card);
+    for (const [time, wait] of [['2026-12-27T17:59:30Z', 60e3], ['2026-12-27T17:44:00Z', 17 * 60e3]]) {
+      const b = await open({ time, picks: { CAR: 2 } }); await b.view((await b.views()).find(isMine)); await b.unfold();
       const undo = () => b.page.evaluate(() => [...document.querySelectorAll('button')].filter(e => e.getBoundingClientRect().height && /undo/i.test(e.innerText)).length);
-      const done = await b.page.evaluate(re => { const e = [...document.querySelectorAll('button')].find(e => e.getBoundingClientRect().height && !e.disabled && new RegExp(re, 'i').test((e.innerText || e.getAttribute('aria-label')).trim())); e?.click(); return !!e }, press.source);
-      if (done && await undo()) { saw(1); await b.pass(wait); if (!await undo()) say('Undo disappears at kickoff', `pressed ${Math.round((Date.parse('2026-12-27T18:00Z') - Date.parse(time)) / 6e4)} minutes before`) }
+      const done = await b.page.evaluate(() => { const e = [...document.querySelectorAll('button')].find(e => e.getBoundingClientRect().height && !e.disabled && /^(×|Drop|Remove)/i.test((e.innerText || e.getAttribute('aria-label')).trim())); e?.click(); return !!e });
+      if (done) { saw(1); if (await undo()) { await b.pass(wait); if (!await undo()) say('Undo disappears at kickoff', `pressed ${Math.round((Date.parse('2026-12-27T18:00Z') - Date.parse(time)) / 6e4)} minutes before`) } else say('Removing a pick offers no way back', time) }
       await b.close();
     }
   },
@@ -353,7 +347,7 @@ const rules = {
             await reset(p); const again = (await target()).asElement(); await again?.evaluate(e => e.click()); await b.pass(900);
             const undo = b.page.locator('button', { hasText: /^Undo/ });
             if (await undo.count() > undoWas) {
-              saw(1); await undo.first().evaluate(e => e.click()); await b.pass(200); const back = await b.picks(), tidy = L => Object.fromEntries(Object.keys(L).sort().map(i => [i, [L[i].side, L[i].units ?? null, L[i].reason || '', L[i].number ?? null, !!L[i].forgot]]));
+              saw(1); await undo.first().evaluate(e => e.click()); await b.pass(200); const back = await b.picks(), tidy = L => Object.fromEntries(Object.keys(L).sort().map(i => [i, [L[i].side, L[i].units ?? null, L[i].reason || '', L[i].number ?? numberFor(L[i].side), !!L[i].forgot]]));
               if (!same(tidy(first), tidy(back))) say("Undo doesn't put everything back", `${at}: ${changed(tidy(first), tidy(back)).map(i => `${nameOf(i)} was ${tidy(first)[i]}, now ${tidy(back)[i]}`)}`);
             }
             // After a refresh Undo is gone, and there still has to be a way to change it.
@@ -396,35 +390,14 @@ const rules = {
       if (back && 'units' in back && (back.units != 2 || back.reason != 'Hook')) say('Tapping a side off and on again loses its size or reason', `${where(v)}: a 2 for "Hook" became a ${back.units} for "${back.reason}"`);
     }
     await off.close();
-    // The same when it's dropped on the Card and taken back from the board's lean.
-    const lean = await open({ picks: { CAR: 1 } }); await lean.view((await lean.views()).find(v => v[0] == 'Card'));
-    const press = re => lean.page.evaluate(([id, re]) => { const e = [...document.querySelectorAll(`#list [data-i="${id}"]`)].find(e => new RegExp(re).test((e.getAttribute('aria-label') || '') + e.innerText)); e?.click(); return !!e }, [idOf('CAR'), re]);
-    const held = (await lean.picks())[idOf('CAR')];
-    if (await press('^Drop')) { await lean.pass(1500); if (await press('^Take')) { saw(1); await lean.pass(300); const back = (await lean.picks())[idOf('CAR')]; if (back && (back.units != held.units || back.reason != held.reason)) say('Tapping a side off and on again loses its size or reason', `Card: a ${held.units} dropped and taken back became a ${back.units}`) } }
-    await lean.close();
-    // The sportsbooks move while another feed is still being waited for, so the page hasn't redrawn. A button still does what it says.
-    await each([nine, { ...nine, KC: 3, CAR: 3 }, { ...nine, GB: 1 }], async picks => {
-      const feed = newFeed(), b = await open({ picks, feed }); await b.view((await b.views()).find(v => v[0] == 'Card')); await b.page.evaluate(inPage);
-      const go = b.page.locator('.hl button.go').first(); if (!await go.count()) return b.close();
-      await b.pass(50e3); const named = squash(await go.innerText() + ' ' + (await go.getAttribute('aria-label') || '')), was = await b.picks(); saw(1);
-      feed.hang = 'clob'; feed.asked.clear(); for (const g of week.games) feed.lines[g.h.ab] = game('KC') == g ? -9 : 0; // a big move toward your side of a game
-      for (let i = 0; i < 25 && !feed.asked.has('api.actionnetwork.com'); i++) await b.pass(1000);
-      await b.page.waitForTimeout(100); if (named.startsWith(squash(await go.innerText()))) await go.evaluate(e => e.click());
-      const stray = changed(was, await b.picks()).find(id => { const g = week.games.find(g => g.id == id); return ![g.a, g.h].some(t => named.includes(t.nm)) });
-      if (stray) say("A button changes a pick it doesn't name", `"${named}" changed ${nameOf(stray)} after the market moved`);
-      await b.close();
-    });
-    // Another tab marks the pick in while the button is held down.
-    const b = await open({ picks: { ...nine, KC: 3 } }); const card = (await b.views()).find(v => v[0] == 'Card'); await b.view(card);
-    const go = b.page.locator('.hl [data-x=in],[data-x=in]').first();
-    if (await go.count()) {
-      const id = await go.getAttribute('data-i'), was = await b.picks(), box = await go.boundingBox(); saw(1);
-      await b.page.mouse.move(box.x + 10, box.y + 10); await b.page.mouse.down();
-      await b.page.evaluate(([k, id, n]) => { const d = JSON.parse(localStorage.getItem(k)); d['more:' + id] = { ...d['more:' + id], number: n, at: Date.now() }; localStorage.setItem(k, JSON.stringify(d)); dispatchEvent(new StorageEvent('storage', { key: k })) }, ['wcfl-week-16', id, numberFor(was[id].side)]);
-      await b.page.mouse.up(); await b.pass(200); const hit = changed(was, await b.picks()).filter(i => i != id);
-      if (hit.length) say('A button that changes while you hold it acts on another pick', nameOf(hit[0]));
+    // The same when it's removed on My picks and tapped again on its game.
+    const both = await open({ saved }), all = await both.views(); await both.view(all.find(isMine)); await both.unfold();
+    const remove = both.page.locator(`#list [data-i="${idOf('MINN')}"]`, { hasText: /^(Remove|Drop)/ });
+    if (await remove.count()) {
+      saw(1); await remove.first().evaluate(e => e.click()); await both.pass(1500); await both.view(all.find(v => v.at(-1) == 'All')); await both.page.locator('#list [data-s=MINN]').first().evaluate(e => e.click()); await both.pass(300);
+      const back = (await both.picks())[idOf('MINN')]; if (back?.units != 2 || back.reason != 'Hook') say('Tapping a side off and on again loses its size or reason', `My picks: a 2 came back as a ${back?.units}`);
     }
-    await b.close();
+    await both.close();
   },
 
   async 'saved picks are never lost, and never run'({ open, say, saw }) {
@@ -435,14 +408,6 @@ const rules = {
     const L = Object.values(await a.picks()).map(p => p.side).sort(); saw(1);
     if (!same(L, ['CAR', 'KC', 'NYJ'])) say('A second tab wipes picks', `CAR, KC and NYJ were picked, and ${L} are saved`);
     await a.close();
-    const c = await open({ picks: nine }), card = v => v[0] == 'Card', y = await c.tab(); await y.ready();
-    for (const t of [c, y]) await t.view((await t.views()).find(card));
-    const field = `#list input[data-r="${idOf('CAR')}"]`;
-    if (await c.page.locator(field).count()) {
-      saw(1); await c.page.locator(field).last().fill('first'); await c.page.locator('h1').click(); await y.page.locator(field).last().fill('second'); await y.page.waitForTimeout(100); await c.pass(61000);
-      const got = await c.page.locator(field).last().inputValue(); if (got != 'second') say("A reason typed in another tab doesn't show, so the next key would overwrite it", `shows "${got}"`);
-    }
-    await c.close();
     // Typing in a field, or emptying it, leaves you in that field.
     for (const [time, picks, scores] of [[TIMES.night, nine, {}], [TIMES.late, allIn(nine), { PIT: [24, 17, true], ATL: [10, 30, true], KC: [20, 23, true] }]]) {
       const t = await open({ time, picks, feed: newFeed({ scores }) }); await t.pass(12000);
@@ -458,7 +423,7 @@ const rules = {
     }
     // A browser that won't save.
     const b = await open({ init: () => { Storage.prototype.setItem = () => { throw Error('full') } } }); await b.view((await b.views()).find(nfl)); const was = await b.text('main');
-    await b.page.locator('#list [data-s=CAR]').click(); const fresh = (await b.text('main,#slip')).split('\n').filter(t => !was.includes(t)).join(' '); saw(1);
+    await b.page.locator('#list [data-s=CAR]').click(); const fresh = (await b.text('main')).split('\n').filter(t => !was.includes(t)).join(' '); saw(1);
     if (!/sav(e|ed|ing)/i.test(fresh)) say("Nothing says the browser didn't save your pick", squash(fresh).slice(0, 100));
     await b.close();
     // Words from a save or a feed that carry code.
@@ -480,62 +445,27 @@ const rules = {
     await r.close();
   },
 
-  async 'what you copy is what you can still enter'({ open, say, saw }) {
-    const catchCopy = () => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.copied = t } } });
-    const block = () => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(Error('no')) } }); document.execCommand = () => false };
-    const copy = async b => { for (const v of await b.views()) { await b.view(v); const c = b.page.locator('button:visible:enabled', { hasText: /^Copy (picks|\d+|all)/ }).first(); if (await c.count()) { await c.click(); await b.page.waitForTimeout(80); return true } } };
-    const b = await open({ time: TIMES.playing, picks: { ...nine, UNC: [1, 'in'] }, init: catchCopy });
-    if (await copy(b)) { saw(1); const t = await b.page.evaluate(() => window.copied || ''); for (const ab of ['UNC', 'CAR', 'ATL', 'NYJ']) if (new RegExp(`: ${ab} `).test(t)) { say('A game that has started is copied', nameOf(idOf(ab))); break } for (const ab of ['TEN', 'KC']) if (!new RegExp(`: ${ab} `).test(t)) say('An open pick is left out of the copy', nameOf(idOf(ab))) }
-    await b.close();
-    const x = await open({ picks: nine, init: block });
-    if (await copy(x)) { saw(1); const shown = await x.page.evaluate(() => [...document.querySelectorAll('textarea,pre,dialog')].filter(e => e.getBoundingClientRect().height).map(e => e.value || e.innerText).join(' ')); if (!/Panthers at Steelers/.test(shown)) say('A blocked copy leaves nothing to copy by hand', '') }
-    await x.close();
-    // Copy, change your mind, then mark what you copied as in.
-    const m = await open({ picks: nine, init: catchCopy });
-    if (await copy(m)) {
-      const flip = await m.views(); await m.pass(500); await m.view(flip.find(v => v.at(-1).startsWith('NFL'))); await m.page.locator('#list [data-s=PIT]').click(); await m.pass(500);
-      for (const v of flip) { await m.view(v); const k = m.page.locator('button:visible:enabled', { hasText: /^Mark (\d+|all|both|it|them)/i }).first(); if (await k.count()) { saw(1); await k.click(); await m.pass(100); break } }
-      const p = (await m.picks())[idOf('CAR')]; if (p?.number != null) say('A side changed after copying is marked in with the rest', nameOf(idOf('CAR')));
-    }
-    await m.close();
-  },
-
-  // Work the card out a second way, by trying every mix, and hold what the page says against it.
-  async 'what the card says is true'({ open, say, saw }) {
-    const MIXES = [[2, 2, 1, 1, 1, 1, 1, 1], [3, 2, 1, 1, 1, 1, 1], [5, 1, 1, 1, 1, 1]];
-    const rest = (mix, sizes) => { const left = [...mix]; for (const u of sizes) { const i = left.indexOf(u); if (i < 0) return null; left.splice(i, 1) } return left };
-    const reach = (sizes, free) => MIXES.some(m => rest(m, sizes)?.length <= free);
-    const abs = week.games.map(g => [g.a.ab, g.h.ab]), pickAny = (rnd, L) => L[Math.floor(rnd() * L.length)];
-    const known = [
-      ['2026-12-28T21:00:00Z', { UNC: [1, 'in'], MINN: [1, 'in'], CAR: [1, 'in'], ATL: [1, 'in'], NYJ: [1, 'in'], DET: 1 }], ['2026-12-28T00:00:00Z', { UNC: [1, 'in'], MINN: [1, 'in'], CAR: [1, 'in'], ATL: [1, 'in'], DET: 1 }],
-      ['2026-12-28T00:00:00Z', { UNC: [1, 'in'], MINN: [1, 'in'], CAR: [1, 'in'], ATL: [1, 'in'], NYJ: [1, 'in'], DAL: 1 }], ['2026-12-28T15:00:00Z', { UNC: [1, 'in'], MINN: [1, 'in'], CAR: [1, 'in'], ATL: [1, 'in'], NYJ: [1, 'in'], VT: 1 }],
-      [TIMES.night, allIn({ ...nine, CAR: 1, KC: 1, GB: 1, DET: 1 })], [TIMES.night, { UNC: 1, MINN: 1, ATL: 1, NYJ: 1, TEN: 1, KC: 3, CAR: null }],
-      ['2026-12-28T00:30:00Z', { ...allIn({ UNC: 1, MINN: 1, ATL: 1, NYJ: 1, TEN: 1, KC: 3 }), DAL: null }], [TIMES.lastHour, {}], [TIMES.night, {}],
-    ];
-    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const random = Array.from({ length: 30 }, () => {
-      const time = pickAny(rnd, [TIMES.night, TIMES.lastHour, TIMES.playing, '2026-12-28T00:30:00Z', '2026-12-28T18:20:00Z']), n = Math.floor(rnd() * 9), picks = {};
-      for (let i = 0; i < n; i++) { const ab = pickAny(rnd, pickAny(rnd, abs)), g = game(ab); if (picks[g.a.ab] !== undefined || picks[g.h.ab] !== undefined) continue; picks[ab] = [pickAny(rnd, [1, 1, 1, 2, 2, 3, null]), rnd() < .5 && 'in'].filter((x, i) => i == 0 || x); if (picks[ab][0] == null) picks[ab] = [null] }
-      return [time, picks];
-    });
+  // Add up the picks here as well, and hold what My picks says against it.
+  async 'what My picks says is true'({ open, say, saw }) {
+    const MIXES = [[2, 2, 1, 1, 1, 1, 1, 1], [3, 2, 1, 1, 1, 1, 1], [5, 1, 1, 1, 1, 1]].map(m => String(m));
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, any = L => L[Math.floor(rnd() * L.length)];
+    const known = [[TIMES.night, {}], [TIMES.night, { ...nine, KC: 3 }], [TIMES.night, { ...nine, KC: 5 }], [TIMES.night, { ...nine, KC: null }], [TIMES.late, { ...nine, KC: 3 }], [TIMES.playing, nine]];
+    const random = Array.from({ length: 24 }, () => { const picks = {}; for (const g of week.games) if (rnd() < .3) picks[any([g.a.ab, g.h.ab])] = any([1, 1, 1, 2, 2, 3, null]); return [any([TIMES.night, TIMES.lastHour, TIMES.playing, TIMES.late]), picks] });
     const queue = [...known, ...random];
-    await each([1, 2, 3, 4], async () => {
-      const b = await open({}); await b.close();
+    await each([1, 2, 3], async () => {
       for (let job; job = queue.shift();) {
-        const [time, picks] = job, b = await open({ time, picks }), card = (await b.views()).find(v => /^Card/.test(v[0])); await b.view(card);
-        const now = Date.parse(time), L = Object.entries(picks).map(([ab, x]) => { const [units, isIn] = [].concat(x), g = game(ab); return { ab, g, units, isIn: !!isIn, shut: Date.parse(g.t) <= now } }).filter(p => p.isIn || !p.shut);
-        const open_ = week.games.filter(g => Date.parse(g.t) > now), empty = open_.filter(g => !L.some(p => p.g == g)).length, sized = L.filter(p => p.units), used = sized.reduce((n, p) => n + p.units, 0);
-        const text = squash(await b.text('main')).replace(/How to read this.*/, ''), at = `${time.slice(5, 16)}, ${Object.entries(picks).map(([ab, x]) => [ab, ...[].concat(x)].join(' ')).join(', ') || 'no picks'}`; saw(1);
-        const alive = reach(L.filter(p => p.shut).map(p => p.units || 0), L.filter(p => !p.shut).length + empty), dead = /can.t reach ten|No legal card is left|aren.t enough (open )?games/i.exec(text);
-        if (alive && dead) say("It says the card can't reach ten when it can", `${at}: "${text.slice(Math.max(0, dead.index - 40), dead.index + 60)}"`);
-        const legal = MIXES.some(m => rest(m, sized.map(p => p.units))?.length === 0);
-        if (/\bTen units\b/.test(text) && used != 10) say('It says ten units when your card has fewer', `${at}: ${used} units`);
-        if (/card is legal/i.test(text.replace(/and the card is legal|makes? the card legal/gi, '')) != legal && /units/.test(text) && /of 10/.test(text)) say('It is wrong about whether the card is legal', at);
-        for (const p of L.filter(p => !p.isIn)) {
-          const others = sized.filter(x => x != p).map(x => x.units), free = empty + L.filter(x => x != p && !x.units && !x.shut).length, room = [1, 2, 3, 5].some(u => reach([...others, u], free)), nm = p.g.a.ab == p.ab ? p.g.a.nm : p.g.h.nm;
-          if (room && new RegExp(`No room for (it|${nm})\\b`).test(text) && L.filter(x => !x.isIn && !x.units).length == 1) say("It says there's no room for a pick that fits", `${at}: ${nm}`);
-          if ((room || p.units) && Date.parse(p.g.t) - now <= 36e5 && /isn.t in|aren.t in|to put in|Put .* in/i.test(text + '') == false) say("Nothing warns that a pick isn't in with under an hour left", `${at}: ${nm}`);
-        }
+        const [time, picks] = job, now = Date.parse(time), started = g => Date.parse(g.t) <= now, over = g => started(g) && now - Date.parse(g.t) > 4 * 36e5;
+        const scores = Object.fromEntries(week.games.filter(started).map((g, i) => [g.h.ab, [(i * 7) % 31, (i * 13) % 34, over(g)]]));
+        const b = await open({ time, picks, feed: newFeed({ scores }) }); await b.pass(12000); await b.view((await b.views()).find(isMine));
+        const text = squash(await b.text('main')), at = `${time.slice(5, 16)}, ${Object.entries(picks).map(x => x.join(' ')).join(', ') || 'no picks'}`; saw(1);
+        const L = Object.entries(picks).map(([ab, u]) => { const g = game(ab), s = scores[g.h.ab], m = s && (g.h.ab == ab ? s[1] - s[0] : s[0] - s[1]) + numberFor(ab); return { ab, g, u: u || 0, end: !over(g) ? 'open' : m > 0 ? 'won' : m < 0 ? 'lost' : 'pushed' } });
+        const used = L.reduce((n, p) => n + p.u, 0), sum = k => L.filter(p => p.end == k).reduce((n, p) => n + p.u, 0), shown = k => +(new RegExp(`(\\d+)(?: units?)? ${k}\\b`).exec(text)?.[1] ?? 0);
+        for (const k of ['open', 'won', 'lost', 'pushed']) if (L.length && shown(k) != sum(k)) say("The units at the top don't add up", `${at}: ${shown(k)} ${k}, and it should be ${sum(k)}`);
+        const left = +(/(\d+) units? left to use/.exec(text)?.[1] ?? 0), extra = +(/(\d+) units? over ten/.exec(text)?.[1] ?? 0);
+        if (L.length && (left != Math.max(0, 10 - used) || extra != Math.max(0, used - 10))) say('It is wrong about the units left', `${at}: ${left} left, ${extra} over, with ${used} used`);
+        if (/legal mix/.test(text) != (used == 10 && !MIXES.includes(String(L.map(p => p.u).filter(Boolean).sort((a, b) => b - a))))) say('It is wrong about whether the mix is legal', at);
+        const lines = await b.page.locator('#list li').count(); if (lines != L.length) say('A pick is missing, or something else is listed with them', `${at}: ${lines} lines for ${L.length} picks`);
+        const other = /.{0,30}\b(lean|leans|edge|to cover|Polymarket|Kalshi|market)\b.{0,20}/i.exec(text); if (other) say("The board's own opinion is on My picks", `${at}: "${other[0]}"`);
         await b.close();
       }
     });
@@ -550,7 +480,7 @@ const rules = {
       const total = L => { L = L.filter(Boolean); const n = f => L.filter(f).length, w = n(x => x.m > 0), l = n(x => x.m < 0), p = n(x => !x.m); return { rec: `${w}-${l}${p ? '-' + p : ''}`, units: L.reduce((n, x) => n + (x.m > 0 ? x.u : 0), 0) } };
       const you = total(Object.entries(against).map(([ab, u]) => grade(ab, u))), board = total(week.games.filter(g => g.card).map(g => grade(g.card.s, g.card.u)));
       let text = ''; for (const v of await b.views()) { await b.view(v); text += ' | ' + squash(await b.text('#list')).slice(0, 700) }
-      const shown = [...text.matchAll(/(\d+-\d+(?:-\d+)?)(?:,? and won|,| on the card so far,) ([+−-]?\d+) units?|(?:You|The board) (\d+-\d+(?:-\d+)?)\b/g)].map(m => m[1] ? [m[1], +m[2].replace('−', '-')] : [m[3], null]); saw(shown.length);
+      const shown = [...text.matchAll(/(\d+-\d+(?:-\d+)?)(?:,? and won|,| on the card so far,) ([+−-]?\d+) units?|(\d+) units? won\. You went (\d+-\d+(?:-\d+)?)|(?:You|The board) (\d+-\d+(?:-\d+)?)\b/g)].map(m => m[1] ? [m[1], +m[2].replace('−', '-')] : m[4] ? [m[4], +m[3]] : [m[5], null]); saw(shown.length);
       if (shown.length && !shown.some(([r]) => r == you.rec)) say("The record shown isn't yours", `your picks went ${you.rec}, and it shows ${shown.map(x => x[0])}`);
       for (const [r, u] of shown) if (u != null) if (r == board.rec && u != board.units && r != you.rec || r == you.rec && u != you.units && r != board.rec) say("The units don't add up", `${r} shows ${u}, and the wins earned ${r == board.rec ? board.units : you.units}`);
       await b.close();

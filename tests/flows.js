@@ -1,24 +1,46 @@
-// Reaches every state on the maps in docs/flows/find.md, live.md and review.md, on the real page with made-up feeds.
+// Reaches every state on the maps in docs/flows/card.md, find.md, live.md and review.md, on the real page with made-up feeds.
 //   node tests/flows.js          each state shows the words the map says, and each map lists the same states as this file
 // `see` is what only that state says. It's tried against the other states in its table too, so a check that would pass anywhere fails here.
 const { chromium } = require('playwright');
 const fs = require('node:fs'), path = require('node:path');
-const { Moments: { THURSDAY, PLAYING, OVER }, week, id, entry, pick, final, kickoff, open } = require('./open.js');
+const { Moments: { THURSDAY, PLAYING, OVER }, week, id, entry, pick, final, kickoff, line, open } = require('./open.js');
 
 // Saturday morning, when Thursday's lines are more than a day old, and Monday before the last three games.
 const LATE = '2026-12-26T12:00:00Z', BEFORE_MONDAY = '2026-12-28T15:00:00Z', g = ab => `#g${id(ab)} .row`, a = ab => `#g${id(ab)}`;
 const off = { 'weeks/16.json': JSON.stringify({ ...week, games: week.games.map(g => (g.id == id('CAR') ? { ...g, off: 'canceled' } : g)) }) };
 const won = (ab, chance) => ({ ...entry(ab, 1), ...(chance && kickoff(ab, chance)) });
+const tenUnits = Object.assign({}, entry('UNLV', 2), entry('CAR', 2), ...['UNC', 'KC', 'MINN', 'ATL', 'NYJ', 'TEN'].map(ab => entry(ab, 1)));
 const carWins = final('CAR', 20, 3), carLoses = final('CAR', 3, 20), playing = (a, h, ab = 'CAR') => ({ scores: { [ab]: [a, h, 'Q2', '1:10'] } });
 const even = Object.fromEntries(week.games.map(x => [x.h.ab, x.cs])), moved = { 'weeks/16.json': JSON.stringify({ ...week, games: week.games.map(x => x.id == id('CAR') ? { ...x, cs: 3.5 } : x) }) };
 const slow = { 'weeks/index.json': '{"weeks":["15","16"]}', 'weeks/15.json': null };
 
-// The season needs 30 graded entries before it says anything, so an earlier week lends its games.
+// The season needs 30 graded picks before it says anything, so an earlier week lends its games.
 const earlier = { ...week, title: 'Week 15', games: week.games.map(x => ({ ...x, t: new Date(new Date(x.t) - 6048e5).toISOString() })) };
 const many = Object.assign({}, ...week.games.map(x => ({ ['pick:' + x.id]: x.h.ab, ['more:' + x.id]: { side: x.h.ab, units: 1, reason: '', number: x.cs, at: 1 }, ['final:' + x.id]: [3, 40] })));
 const lastWeek = { 'weeks/index.json': '{"weeks":["15","16"]}', 'weeks/15.json': JSON.stringify(earlier) };
 
 const MAPS = {
+  card: {
+    'Page states': [
+      ['No picks yet', { now: THURSDAY, view: 'card' }, /^No picks yet Tap a side.*Add a pick$/],
+      ['No picks, week over', { now: OVER, view: 'card' }, /^No picks this week$/],
+      ['Units left', { now: THURSDAY, view: 'card', save: entry('CAR', 2) }, /^2 units open 8 units left to use/],
+      ['Ten used', { now: THURSDAY, view: 'card', save: tenUnits }, /^10 units open Open/],
+      ['Ten, not a legal mix', { now: THURSDAY, view: 'card', save: { ...entry('CAR', 5), ...entry('KC', 5) } }, /Ten units, but these sizes aren't a legal mix/],
+      ['Over ten', { now: THURSDAY, view: 'card', save: { ...tenUnits, ...entry('DET', 2) } }, /2 units over ten/],
+      ['Just removed', { now: THURSDAY, view: 'card', save: entry('CAR', 2), tap: `${line('CAR')} .who2`, then: '[data-x=drop]' }, /^Removed Panthers\. Undo/],
+      ['Some settled', { now: OVER, view: 'card', save: { ...entry('CAR', 2), ...carWins } }, /^0 units open 2 won.*Settled.*Review the week/],
+    ],
+    "One pick's states": [
+      ['Open', { now: THURSDAY, view: 'card', save: entry('CAR', 2), at: line('CAR') }, /^CAR Panthers −2\.5 at Steelers, Sun 1 PM 2 units$/],
+      ['Open, no units', { now: THURSDAY, view: 'card', save: entry('CAR', null), at: line('CAR') }, /Sun 1 PM Set units$/],
+      ['Being changed', { now: THURSDAY, view: 'card', save: entry('CAR', 2), tap: `${line('CAR')} .who2`, at: line('CAR') }, /Units 1 2 3 5 Number −½ −2\.5 \+½ See the game Remove Panthers/],
+      ['Playing', { now: PLAYING, view: 'card', save: entry('CAR', 2), feeds: playing(10, 7), at: line('CAR') }, /CAR 10, PIT 7, Q2 1:10 Covering by 0\.5 2 units/],
+      ['Playing, no score yet', { now: PLAYING, view: 'card', save: entry('CAR', 2), at: line('CAR') }, /started, no score yet/],
+      ['Won, lost or pushed', { now: OVER, view: 'card', save: { ...entry('CAR', 2), ...carWins }, at: line('CAR') }, /CAR 20, PIT 3 Won 2 units/],
+      ['Called off', { now: PLAYING, view: 'card', save: entry('CAR', 2), files: off, at: line('CAR') }, /Canceled 2 units/],
+    ],
+  },
   find: {
     'Page states': [
       ['Loading', { stuck: 'hang' }, /Loading the games/],
@@ -26,9 +48,9 @@ const MAPS = {
       ['Edges, with some', { now: THURSDAY, view: 'best' }, /Your number beats the market.*of edge/],
       ['Edges, none', { now: LATE, view: 'best', feeds: { home: even } }, /Nothing is off the market right now/],
       ['Edges, old lines', { now: LATE, view: 'best', feeds: { down: true } }, /more than a day old, so they don't count/],
-      ['Edges, closed', { now: OVER, view: 'best' }, /Every game has closed/, 'Live markets, closed'],
-      ['Live markets', { now: THURSDAY, view: 'pm' }, /Gap is Polymarket against Kalshi/],
-      ['Live markets, closed', { now: OVER, view: 'pm' }, /Every game has closed/, 'Edges, closed'],
+      ['Edges, closed', { now: OVER, view: 'best' }, /Every game has closed/, 'Markets, closed'],
+      ['Markets', { now: THURSDAY, view: 'pm' }, /Gap is Polymarket against Kalshi/],
+      ['Markets, closed', { now: OVER, view: 'pm' }, /Every game has closed/, 'Edges, closed'],
       ['What works', { now: THURSDAY, view: 'how' }, /Take numbers the market has left behind/],
     ],
     "One game's states": [
@@ -43,11 +65,10 @@ const MAPS = {
   live: {
     'Page states': [
       ['Nothing yet', { now: THURSDAY, view: 'live' }, /^Nothing is playing\. Wyoming at Tulane is next[^%]*$/],
-      ['Yours to come', { now: THURSDAY, view: 'live', save: pick('CAR', 1) }, /^Nothing is playing\. .* is next.*Your CAR/],
       ['Others playing', { now: PLAYING, view: 'live' }, /Playing now/],
-      ['Yours playing', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7) }, /2 live.*Your live picks.*Other live games/],
+      ['Yours playing', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7) }, /Your picks, playing now.*Other live games/],
       ['Between games', { now: BEFORE_MONDAY, view: 'live' }, /Nothing is playing\. Army at Virginia Tech is next.*Finished/],
-      ['All over', { now: OVER, view: 'live', save: { ...entry('CAR', 2), ...carWins } }, /You 1-0.*The board 1-0.*Every game is over/],
+      ['All over', { now: OVER, view: 'live', save: { ...entry('CAR', 2), ...carWins } }, /Every game is over/],
     ],
     "One game's states": [
       ['Closed, no score', { now: PLAYING, view: 'live', at: g('CAR') }, /^1:00 PM ET closed$/],
@@ -55,7 +76,6 @@ const MAPS = {
       ['Short', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(7, 10), at: a('CAR') }, /Your pick .*Short by 5\.5/],
       ['On the number', { now: PLAYING, view: 'live', save: entry('ATL', 1), feeds: playing(10, 7, 'TB'), at: a('ATL') }, /Your pick .*On the number/],
       ['Old score', { now: PLAYING, view: 'live', save: entry('CAR', 2), feeds: playing(10, 7), cut: 3, at: a('CAR') }, /CAR 10, PIT 7.*Score from 2:\d\d PM ET$/],
-      ['Missed, playing', { now: PLAYING, view: 'live', save: pick('CAR', 2), feeds: playing(10, 7), at: a('CAR') }, /Missed .*Covering by/],
       ['Final', { now: PLAYING, view: 'live', save: { ...entry('CAR', 2), ...carWins }, at: g('CAR') }, /CAR 20, PIT 3 Your CAR −2\.5 Won/],
       ['Called off', { now: PLAYING, view: 'live', files: off, at: g('CAR') }, /CAR at PIT Canceled/],
       ['Over, no score', { now: OVER, view: 'live', at: g('CAR') }, /CAR at PIT No score/],
@@ -63,16 +83,15 @@ const MAPS = {
   },
   review: {
     'This week': [
-      ['No entries', { now: THURSDAY, view: 'review' }, /No entries this week/],
-      ['Nothing went in', { now: OVER, view: 'review', save: pick('CAR', 2) }, /Nothing went in this week/],
-      ['Nothing finished', { now: PLAYING, view: 'review', save: entry('CAR', 2), feeds: playing(10, 7) }, /Nothing has finished yet\. 1 entry is still to finish/],
-      ['Partly finished', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins, ...entry('KC', 1) } }, /1 of 1 number was better.*You went 1-0.*1 entry is still to finish/],
+      ['No picks', { now: THURSDAY, view: 'review' }, /No picks this week/],
+      ['Nothing finished', { now: PLAYING, view: 'review', save: entry('CAR', 2), feeds: playing(10, 7) }, /Nothing has finished yet\. 1 pick is still to finish/],
+      ['Partly finished', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins, ...entry('KC', 1) } }, /1 of 1 number was better.*You went 1-0.*1 pick is still to finish/],
       ['Finished', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins, ...won('NYJ', .55), ...final('NE', 3, 30), ...won('TEN', .45), ...final('TEN', 3, 30) } }, /2 of 3 numbers were better than even at kickoff\. You went 2-1.*Good numbers, and they got home/],
       ['Finished, no kickoff prices', { now: OVER, view: 'review', save: { ...won('CAR'), ...carWins } }, /1 unit won\. You went 1-0.*only the result to go on/],
-      ['Only void', { now: OVER, view: 'review', save: entry('CAR', 2), files: off }, /Nothing to grade\. Your entry was called off/],
+      ['Only void', { now: OVER, view: 'review', save: entry('CAR', 2), files: off }, /Nothing to grade\. Your pick was called off/],
       ['Only pushes', { now: OVER, view: 'review', save: { ...won('ATL', .52), ...final('TB', 20, 17) } }, /You went 0-0-1(?!.*Saves as you type)/],
     ],
-    "One entry's groups": [
+    "One pick's groups": [
       ['Good number, won', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carWins }, at: '.rvs' }, /Good number, won.*Panthers .*55\.0% at kickoff −2\.5 1 unit Won by 14\.5/],
       ['Good number, lost', { now: OVER, view: 'review', save: { ...won('CAR', .55), ...carLoses }, at: '.rvs' }, /Good number, lost.*Lost by 19\.5/],
       ['Lucky', { now: OVER, view: 'review', save: { ...won('CAR', .5), ...carWins }, at: '.rvs' }, /Lucky.*50\.0% at kickoff.*Won by 14\.5/],
@@ -81,19 +100,18 @@ const MAPS = {
       ['No kickoff price', { now: OVER, view: 'review', save: { ...won('CAR'), ...carWins }, at: '.rvs' }, /^No kickoff price 1/],
       ['Void', { now: OVER, view: 'review', save: entry('CAR', 2), files: off, at: '.rvs' }, /^Void 1.*Panthers .*Canceled/],
       ['Still to finish', { now: OVER, view: 'review', save: won('CAR', .55), at: '.rvs' }, /Still to finish 1.*No score yet/],
-      ['Missed', { now: OVER, view: 'review', save: pick('CAR', 1), at: '.rvs' }, /Missed 1.*Not marked in/],
     ],
     Season: [
       ['Season, loading', { now: OVER, view: 'review', span: true, hang: true, files: lastWeek }, /Loading the season/],
       ["Season, didn't load", { now: OVER, view: 'review', span: true, files: slow }, /The earlier weeks didn’t load.*Try again/],
-      ['Season, nothing finished', { now: OVER, view: 'review', span: true, save: carWins }, /0-0 No finished entries yet.*The board 1-0/],
-      ['Season, too few', { now: OVER, view: 'review', span: true, save: { ...won('CAR', .55), ...carWins } }, /1 graded entry is too few to judge/],
+      ['Season, nothing finished', { now: OVER, view: 'review', span: true, save: carWins }, /0-0 No finished picks yet.*The board 1-0/],
+      ['Season, too few', { now: OVER, view: 'review', span: true, save: { ...won('CAR', .55), ...carWins } }, /1 graded pick is too few to judge/],
       ['Season, enough', { now: OVER, view: 'review', span: true, save: many, last: many, files: lastWeek }, /^(?!.*too few).*50-0/],
     ],
   },
 };
 
-async function reach(browser, { stuck, cut, tap, span, hang, at = '#list', last, ...o }) {
+async function reach(browser, { stuck, cut, tap, then, span, hang, at = '#list', last, ...o }) {
   if (stuck) {
     const page = await browser.newPage();
     await page.route('**/*', r => { const u = new URL(r.request().url()), f = path.join(__dirname, '..', u.pathname.slice(1) || 'index.html');
@@ -112,6 +130,7 @@ async function reach(browser, { stuck, cut, tap, span, hang, at = '#list', last,
     await b.go(o.view);
     if (cut) { b.feeds.down = true; await b.pass(cut * 60e3) }
     if (tap) await b.tap(tap);
+    if (then) await b.tap(then);
     if (span) { await b.tap('[data-span=season]'); if (!hang) await b.page.waitForFunction(() => past || pastBad) }
     return { text: (await b.text(at)).trim(), errors: b.errors };
   } finally { await b.close() }

@@ -47,7 +47,7 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: new Date(clock.now) });
     const ready = () => page.waitForFunction(() => WEEK && !polling && !News.busy);
-    const open = async (link = '') => { await page.goto(HOST + '/' + link); await ready() };
+    const open = async (link = '') => { await page.goto(HOST + '/' + link); await ready(); if (!link) await go(page, 'watch') };
     await open();
     return { page, asked, feeds, open, ready, pass: async ms => { await page.clock.runFor(ms); await ready() }, text: async q => (await page.locator(q).allInnerTexts()).join(' | ').replace(/\s+/g, ' '), close: () => context.close() };
   }
@@ -55,8 +55,7 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
 
   await Promise.all([
     (async () => {
-      const b = await board({ feeds: { home: { PIT: 3.5, KC: 3 } } }), news = await b.text('.nws');
-      ok('it is what the board opens on', await b.page.evaluate(() => f) == 'watch');
+      const b = await board({ feeds: { home: { PIT: 3.5, KC: 3 } }, save: { ['pick:' + id('CAR')]: 'CAR', ['pick:' + id('KC')]: 'KC', ['pick:' + id('UNC')]: 'UNC' } }), news = await b.text('.nws');
       ok('a story about one or two teams is news', /Panthers lose left tackle/.test(news) && /Steelers turn to rookie/.test(news) && /Tar Heels quarterback/.test(news), news);
       ok('roundups, fantasy, videos and old stories are not', !/every game|Fantasy|highlights|Old Panthers/.test(news.replace('Every game', '')), news);
       ok('an injury says who, where and how bad', /PIT Pat Example, TE: questionable \(knee\)/.test(news), news);
@@ -87,7 +86,7 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
       ok('and so does its row', /Line moved 1 point from .*Lean switched from CAR Fri/.test(await b.text(row('CAR'))), await b.text(row('CAR')));
       await b.page.evaluate(id => pi.state.change(d => { d['pick:' + id] = 'CAR' }), id('CAR'));
       ok('a line that went against your pick says so', /Panthers market −3 to −2 against you/.test(await b.text('.chg')), await b.text('.chg'));
-      ok('so does a win chance', /Chiefs 60\.0% to 55\.0% to win against you/.test(t), t);
+      ok('so does a win chance', /Chiefs 60\.0% to 55\.0% to win away from the board's lean/.test(t), t);
       await b.close();
     })(),
     (async () => {
@@ -98,7 +97,7 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
       await b.close();
       const back = await board(); ok('a live price has no time', !/\d:\d\d/.test((await back.page.locator(`${row('CAR')} .wc p`).allInnerTexts()).slice(0, 3).join())); await back.close();
       const c = await board({ seen: '{"base":7,"last":{"at":"x"}}' }); ok('a damaged save is ignored', /since Thu 5:29 PM/.test(await c.text('.chg')), await c.text('.chg')); await c.close();
-      const d = await board({ now: Date.parse('2026-12-30T01:00:00Z') }); await go(d.page, 'watch'); ok('after the last kickoff it points to Live', /Every game has kicked off/.test(await d.text('#list')), await d.text('#list')); await d.close();
+      const d = await board({ now: Date.parse('2026-12-30T01:00:00Z') }); await go(d.page, 'watch'); ok('after the last kickoff it says so', /Every game has kicked off/.test(await d.text('#list')), await d.text('#list')); await d.close();
       const e = await board({ save: { ['pick:' + id('CAR')]: 'PIT' } }); ok('your own pick beats the lean', /Steelers .*Sun 1 PM \+2\.5/.test(await e.text(row('CAR'))), await e.text(row('CAR'))); await e.close();
     })(),
     (async () => {

@@ -8,7 +8,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
 
 (async () => {
   const browser = await chromium.launch(), scores = { PIT: [24, 17, true], ATL: [10, 30, true], KC: [20, 23, true] }, id = game('CAR').id;
-  const review = async (saved, o) => { const b = await open(browser, { time: TIMES.late, saved, feed: newFeed({ scores }), ...o }); await b.pass(12000); await b.view((await b.views()).find(v => v[0] == 'Review')); return b };
+  const review = async (saved, o) => { const b = await open(browser, { time: TIMES.late, saved, feed: newFeed({ scores }), ...o }); await b.pass(12000); await b.page.evaluate(() => visit('review')); return b };
 
   const other = save({ CAR: [2, 'in'] }); other['more:' + id].number = -3; other['kick:' + id] = { number: 2.5, home: .48, at: Date.parse(game('CAR').t) - 60e3 };
   const b = await review(other), text = await b.text('#list');

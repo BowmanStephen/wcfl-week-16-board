@@ -24,6 +24,6 @@ Edit its line in `games`, and refresh the board.
 - **Moved outside the contest's week:** add `"off": "postponed"`.
 - **Moved inside the week:** change `t` to the new kickoff, and leave `off` out. Picks stay as they are.
 
-With `off` set, the game closes right away and everything on it is void: no win or loss, and an entry's units stay used. The board's lean on it isn't counted either. The board can't spot a canceled game by itself.
+With `off` set, the game closes right away and everything on it is void: no win or loss, and a pick's units stay used. The board's lean on it isn't counted either. The board can't spot a canceled game by itself.
 
 `npm test` checks that every listed week is complete.

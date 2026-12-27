@@ -20,8 +20,8 @@ interface Game {
 type Rung = [spread: number, token: string, paysHome: 0 | 1];
 interface Market { s: string; w: string; c: Rung[]; k?: { w: string; c: Rung[] } }
 interface Week { id?: string; title: string; season: number; splashAt: string; linesAt: string; polymarketAt: string; polymarketBase: number; kalshiAt: string; games: Game[]; history: Record<string, { k: number; v: number; h: number[][]; c: number[][] }>; markets: Record<string, Market>; kalshi: Record<string, number[]>; bookTeams: Record<string, number>; colors: Record<string, string[]> }
-/** A saved pick, once Rules.readPick has checked it. `number` is null until it's in. */
-interface Pick_ { side: string; units: number | null; reason: string; number: number | null; at: number | null; forgot?: boolean }
+/** A saved pick, once Rules.readPick has checked it. `number` is the one you took it at. A save from an older board can have none, and readPick in index.html fills in the contest's. */
+interface Pick_ { side: string; units: number | null; reason: string; number: number | null; at: number | null }
 /** A pick in Review. The last four are there once its game is over. */
 interface Entry { g: Game; p: Pick_; stage: string; state?: string; margin?: number; good?: boolean | null; outcome?: string | null; k?: { p: number; at: number } | null }
 interface Score { a: number; h: number; p?: string; c?: string; end?: boolean; at?: number }
@@ -31,4 +31,4 @@ interface EventTarget { closest(q: string): HTMLElement | null; matches(q: strin
 interface Element { dataset: DOMStringMap; focus(o?: FocusOptions): void; value: string; disabled: boolean; hidden: boolean; open: boolean; selectionStart: number; setSelectionRange(a: number, b: number): void; innerText: string }
 
 /** Everything saved for a week. Its picks are read through readPick, which checks them first. */
-type Save = Record<string, any> & { super?: number };
+type Save = Record<string, any>;

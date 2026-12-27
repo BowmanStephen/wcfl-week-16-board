@@ -4,13 +4,14 @@
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/';
 const LEAGUE = { NFL: 'nfl', CFB: 'college-football' };
 const DAY = 864e5, HOUR = 36e5;
-// The card is your picks and the board's leans. Everything else on the slate comes after it.
+// Your picks and the board's leans get their news first.
 const carded = g => +!!(myPick(g) || g.card);
 const upcoming = () => D.games.filter(g => !shutAt(g)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
 
 // News. Each item is {id, at, team, game, kind, text, href}, and the same story asked for twice is kept once.
 const News = { items: new Map(), at: 0, bad: false, due: {}, team: {}, busy: false };
-let newsFor = 'card', newsAll = false;
+let newsFor = '', newsAll = false; // until you choose, it's your picks if you have any
+const newsOf = () => newsFor || (picked().length ? 'card' : 'all');
 
 // ESPN tags a story with every team in it. One about more than two is a roundup, and says nothing about a line.
 const teamsIn = a => new Map((a.categories || []).filter(c => c.type == 'team' && c.teamId).map(c => [String(c.teamId), c.team?.abbreviation]));
@@ -108,7 +109,7 @@ function moved2() {
   return out.sort((a, b) => carded(b.g) - carded(a.g) || b.size - a.size);
 }
 // A lean that switched went to the side the line moved toward, so "your way" would hide that the board changed its mind.
-const wayWord = (g, x) => !myPick(g) && switched(g) ? `lean switched ${switched(g)}` : x > 0 ? 'your way' : 'against you';
+const wayWord = (g, x) => myPick(g) ? x > 0 ? 'your way' : 'against you' : switched(g) ? `lean switched ${switched(g)}` : `${x > 0 ? 'toward' : 'away from'} the board's lean`;
 function changes() {
   const L = moved2(), since = stampET(Seen.base?.at || D.stamp) + ' ET', live = upcoming().some(g => liveLine(g) != null || liveWin(g) != null);
   const body = !live ? '<p class="mu">Waiting for live prices.</p>' : !L.length ? '<p class="mu">Nothing has moved.</p>'
@@ -136,10 +137,10 @@ const isNew = x => !!Seen.base && x.at > Seen.base.at;
 const newsLine = x => { const g = byId(x.game); return `<li data-d="nw-${E(x.id)}"><p>${isNew(x) ? '<b class="nw">New</b> ' : ''}${story(x)}</p><p class="mu sm">${x.kind}, ${E(g.a.ab)} at ${E(g.h.ab)}, ${agoText(x.at)}</p></li>` };
 const newsAge = () => News.at ? `ESPN, checked ${at(News.at)}.` : '';
 function newsPanel() {
-  const all = [...News.items.values()].filter(x => phase(byId(x.game)) != 2 && (newsFor == 'all' || carded(byId(x.game)))).sort((a, b) => b.at - a.at), L = newsAll ? all : all.slice(0, 12);
+  const all = [...News.items.values()].filter(x => phase(byId(x.game)) != 2 && (newsOf() == 'all' || myPick(byId(x.game)))).sort((a, b) => b.at - a.at), L = newsAll ? all : all.slice(0, 12);
   const body = L.length ? `<ul>${L.map(newsLine).join('')}</ul>${all.length > L.length ? `<button class="lk" data-news="more">Show all ${all.length}</button>` : ''}`
     : News.bad ? '' : `<p class="mu">${News.at && !News.busy ? 'No news on these games in the last four days.' : 'Getting the news…'}</p>`;
-  return `<section class="nws" data-d="nws"><h2>News</h2><div class="seg" role="group" aria-label="News for">${[['card', 'On the card'], ['all', 'Every game']].map(s => `<button data-news="${s[0]}" aria-pressed="${newsFor == s[0]}">${s[1]}</button>`).join('')}</div>${News.bad ? `<p class="mu" role="status">ESPN isn't answering. This keeps trying.</p>` : ''}${body}<p class="mu sm">${newsAge()} College games get stories but no injury report.</p></section>`;
+  return `<section class="nws" data-d="nws"><h2>News</h2><div class="seg" role="group" aria-label="News for">${[['card', 'My picks'], ['all', 'Every game']].map(s => `<button data-news="${s[0]}" aria-pressed="${newsOf() == s[0]}">${s[1]}</button>`).join('')}</div>${News.bad ? `<p class="mu" role="status">ESPN isn't answering. This keeps trying.</p>` : ''}${body}<p class="mu sm">${newsAge()} College games get stories but no injury report.</p></section>`;
 }
 function newsTap(v) { const had = document.querySelectorAll('.nws li').length; if (v == 'more') newsAll = true; else { newsFor = v; newsAll = false } draw();
   if (v == 'more') document.querySelectorAll('.nws li')[had]?.querySelector('a,button')?.focus({ preventScroll: true }) } // the first story you hadn't seen
@@ -148,8 +149,8 @@ const gameNews = g => { const L = newsOn(g).slice(0, 6); return L.length ? `<div
 
 function watching() {
   look();
-  const G = upcoming(), mine = G.filter(carded), rest = G.filter(g => !carded(g)).sort((a, b) => Math.abs(dayMove(b, focusTeam(b)) || 0) - Math.abs(dayMove(a, focusTeam(a)) || 0));
+  const G = upcoming(), yours = G.filter(myPick), liked = G.filter(g => g.card && !myPick(g)), rest = G.filter(g => !carded(g)).sort((a, b) => Math.abs(dayMove(b, focusTeam(b)) || 0) - Math.abs(dayMove(a, focusTeam(a)) || 0));
   const list = (id, title, note, L) => L.length ? `<section data-d="wl-${id}"><h2>${title}</h2>${note ? `<p class="mu sm">${note}</p>` : ''}<ul class="sl">${L.map(watchRow).join('')}</ul></section>` : '';
-  if (!G.length) return `<p class="mu">Every game has kicked off. Scores are in Live.</p>${newsPanel()}`;
-  return `${changes()}<div class="wg">${list('card', 'On the card', 'Chance to cover your number, from each source.', mine)}${newsPanel()}${list('rest', 'Rest of the slate', 'Biggest win-chance move in 24 hours first.', rest)}</div>`;
+  if (!G.length) return `<p class="mu">Every game has kicked off. Scores are in Games, under Live.</p>${newsPanel()}`;
+  return `${changes()}<div class="wg">${list('card', 'My picks', 'Chance to cover your number, from each source.', yours)}${newsPanel()}${list('lean', "The board's leans", "Not your picks. The board likes these.", liked)}${list('rest', 'Rest of the slate', 'Biggest win-chance move in 24 hours first.', rest)}</div>`;
 }

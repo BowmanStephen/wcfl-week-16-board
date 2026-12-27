@@ -14,7 +14,7 @@ const planted = { 'index.html': board.replace(was, was.replace('const p=', 'let 
 async function check(browser, files, show) {
   let failed = 0;
   const ok = (name, right, got) => { if (!right) failed++; if (show) console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : JSON.stringify(got)) };
-  await Promise.all([[27, 20, '1-0, 2 units won', '0-1'], [20, 27, '0-1, 0 units won', '1-0'], [20, 22, '1-0, 2 units won', '0-1']].map(async ([pit, car, yours, theirs]) => {
+  await Promise.all([[27, 20, '2 won', '0-1'], [20, 27, '2 lost', '1-0'], [20, 22, '2 won', '0-1']].map(async ([pit, car, yours, theirs]) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     await serve(context, files);
     const page = await context.newPage(), text = async q => (await page.locator(q).allInnerTexts()).join(' ').replace(/\s+/g, ' ');
@@ -24,13 +24,13 @@ async function check(browser, files, show) {
     await page.goto(HOST + '/'); await page.waitForFunction(() => WEEK && !polling);
     const id = await page.evaluate(() => D.games.find(g => g.h.ab == 'PIT').id), at = `Steelers ${pit}, Panthers ${car}: `;
     await go(page, 'nfl'); await page.click('.side[data-s=PIT]'); await go(page, 'card');
-    await page.click(`[data-d=s${id}] [data-u="2"]`);
-    await page.click(`[data-d=s${id}] [data-x=in]`);
-    await page.clock.runFor(4 * 3600e3);
+    await page.click(`[data-d=s${id}] .who2`); await page.click(`[data-d=s${id}] [data-u="2"]`);
+    await page.clock.fastForward(4 * 3600e3);
     await page.evaluate(([id, a, h]) => { N.sc[id] = { a, h, p: 'FT', c: '', end: true }; draw() }, [id, car, pit]);
-    ok(at + 'your record counts the Steelers', (await text('.tally')).includes('You ' + yours), await text('.tally'));
-    ok(at + "the board's record counts the Panthers", (await text('.tally')).includes('The board ' + theirs), await text('.tally'));
+    ok(at + 'your units count the Steelers', (await text('.sum')).includes(yours), await text('.sum'));
     ok(at + 'the slip names the Steelers', /Steelers \+2\.5/.test(await text(`[data-d=s${id}]`)), await text(`[data-d=s${id}]`));
+    await go(page, 'lean');
+    ok(at + "the board's record counts the Panthers", (await text('#list')).includes('the board is ' + theirs), await text('#list'));
     await go(page, 'review');
     ok(at + 'Review names the Steelers', /Steelers \+2\.5/.test(await text('#list')) && !/Panthers −2\.5/.test(await text('#list')), (await text('#list')).slice(0, 300));
     await context.close();
