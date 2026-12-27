@@ -8,9 +8,10 @@ const HOST = 'http://board.test';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
 
 // Go to a view the way a person does: its place first, then its filter.
-const PLACE = { watch: 'watch', card: 'card', live: 'live', review: 'review' };
+const PLACE = { watch: 'watch', card: 'card', review: 'card' };
 async function go(page, view, press = 'click') {
   await page.locator(`[data-place=${PLACE[view] || 'find'}]`)[press]();
+  if (view == 'review') return page.evaluate(() => visit('review')); // its button is only there once a game has ended
   if (await page.locator(`#sub [data-f=${view}]`).count()) await page.locator(`#sub [data-f=${view}]`)[press]();
 }
 

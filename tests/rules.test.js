@@ -73,16 +73,11 @@ test('a card can run out of games', () => {
   assert.equal(Rules.card([2, 1, 1, 1, 1, 1], 0).state, 'short');
 });
 
-test('a pick that never went in is missed, not lost', () => {
-  const open = {}, started = { started: true }, over = { started: true, final: true };
-  assert.equal(Rules.stage(null, open), 'lean');
-  assert.equal(Rules.stage(null, started), 'none');
-  assert.equal(Rules.stage({ number: null }, open), 'pick');
-  assert.equal(Rules.stage({ number: null }, started), 'missed');
-  assert.equal(Rules.stage({ number: null }, over), 'missed');
-  assert.equal(Rules.stage({ number: -2.5 }, open), 'in');
-  assert.equal(Rules.stage({ number: -2.5 }, started), 'live');
-  assert.equal(Rules.stage({ number: -2.5 }, over), 'graded');
+test('a pick is open, then live, then graded', () => {
+  assert.equal(Rules.stage({ started: false, final: false }), 'open');
+  assert.equal(Rules.stage({ started: true, final: false }), 'live');
+  assert.equal(Rules.stage({ started: true, final: true }), 'graded');
+  assert.equal(Rules.stage({ started: false, final: false, off: true }), 'graded');
 });
 
 test('the second grade: all four outcomes', () => {
@@ -109,34 +104,6 @@ test('no kickoff price or no result means no second grade', () => {
   }
 });
 
-test('staked units are won, live, to come, lost or pushed, and add up', () => {
-  const p = (stage, state, units) => ({ stage, state, units });
-  const got = Rules.stakes([p('graded', 'won', 3), p('graded', 'lost', 2), p('graded', 'push', 1), p('live', 'short', 1), p('live', undefined, 1), p('in', undefined, 1), p('graded', 'won', 1), p('missed', undefined, 2)]);
-  assert.deepEqual(got, { won: 4, live: 2, toCome: 1, lost: 2, pushed: 1 });
-  assert.equal(Object.values(got).reduce((a, b) => a + b), 10);
-  assert.deepEqual(Rules.stakes([p('live', 'covering', null)]), { won: 0, live: 0, toCome: 0, lost: 0, pushed: 0 });
-});
-
-test('a bigger size can still finish a card that is out of games', () => {
-  // Five 1s in, a sixth that isn't, and one game left.
-  assert.deepEqual(Rules.plan([1, 1, 1, 1, 1], [1], 1), { change: [[0, 3]], add: [2] });
-  // With no game left, only the 5 gets there.
-  assert.deepEqual(Rules.plan([1, 1, 1, 1, 1], [1], 0), { change: [[0, 5]], add: [] });
-  assert.equal(Rules.plan([1, 1, 1, 1, 1], [1], 0, true), null);
-  assert.equal(Rules.plan([1, 1, 1, 1, 1, 1], [], 1), null);
-});
-
-test('a plan leaves a legal card alone, and always ends at ten', () => {
-  assert.deepEqual(Rules.plan([2, 2], [1, 1, 1, 1, 1, 1], 0), { change: [], add: [] });
-  for (const kept of [[], [1], [2], [3, 1], [1, 1, 1]]) for (const free of [[], [1], [null], [2, 1], [1, 1, 1, null]]) for (const open of [0, 2, 5]) {
-    const p = Rules.plan(kept, free, open);
-    if (!p) continue;
-    const sizes = free.map((u, i) => p.change.find(c => c[0] == i)?.[1] ?? (p.change.some(c => c[0] == i) ? 0 : u)).filter(Boolean);
-    assert.equal(Rules.card([...kept, ...sizes, ...p.add]).state, 'complete');
-    assert.ok(p.add.length <= open);
-  }
-});
-
 // What counts as a pick. A save holds the team, and separately the details you added to it.
 const teams = ['CAR', 'PIT'];
 const plain = { side: 'CAR', units: null, reason: '', number: null, at: null };
@@ -155,45 +122,22 @@ test('details that are damaged, or belong to the other side, are left out', () =
   assert.equal(Rules.readPick('CAR', { side: 'CAR', reason: 'x'.repeat(200) }, teams).reason.length, 140);
 });
 
-test("a forgotten pick stays forgotten, unless it's in", () => {
-  assert.equal(Rules.readPick('CAR', { side: 'CAR', forgot: true }, teams).forgot, true);
-  assert.equal('forgot' in Rules.readPick('CAR', { side: 'CAR', forgot: true, number: -2.5 }, teams), false);
-  assert.equal(Rules.stage({ number: null, forgot: true }, { started: true }), 'missed');
-});
-
-// When a number locks.
-test('a number follows Splash until the pick is in, then holds', () => {
-  assert.equal(Rules.numberOf(plain, -2.5), -2.5);
-  assert.equal(Rules.numberOf(plain, -3), -3);
-  assert.equal(Rules.numberOf({ ...plain, number: -2.5 }, -3), -2.5);
-  assert.equal(Rules.numberOf({ ...plain, number: 0 }, -3), 0);
-  assert.equal(Rules.numberOf(null, -3), -3);
+test('one marked as forgotten on an older board is no pick, unless it had a number', () => {
+  assert.equal(Rules.readPick('CAR', { side: 'CAR', units: 2, forgot: true }, teams), null);
+  assert.equal(Rules.readPick('CAR', { side: 'CAR', forgot: true, number: -2.5 }, teams).number, -2.5);
 });
 
 // How a grade is worked out.
-test('a pick is graded on its own number, not where Splash went', () => {
-  const score = final(17, 20), at = (pick, splash) => Rules.grade({ side: 'away', number: Rules.numberOf(pick, splash) }, score).state;
-  assert.equal(at({ ...plain, number: -2.5 }, -3.5), 'won');
-  assert.equal(at({ ...plain, number: -3 }, -2.5), 'push');
-  assert.equal(at({ ...plain, number: -3.5 }, -2.5), 'lost');
+test('a pick is graded on its own number, to the half point', () => {
+  const score = final(17, 20), at = number => Rules.grade({ side: 'away', number }, score).state;
+  assert.equal(at(-2.5), 'won');
+  assert.equal(at(-3), 'push');
+  assert.equal(at(-3.5), 'lost');
 });
 
-test('the first pick listed is the one that changes', () => {
-  assert.deepEqual(Rules.plan([], [3, 1, 1, 1, 1, 1, 1], 9, true), { change: [[1, 2]], add: [] });
-  assert.deepEqual(Rules.plan([3], [3, 1, 1, 1, 1, 1], 0, true), { change: [[0, 2]], add: [] });
-});
-
-test('the headline is the most urgent thing that is true', () => {
-  const at = o => Rules.headline({ in: [], out: [], open: 9, superUsed: true, ...o });
-  assert.equal(at({}), 'empty');
-  assert.equal(at({ out: [2, 1] }), 'under');
-  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1] }), 'ten');
-  assert.equal(at({ in: [3, 2, 1, 1, 1, 1, 1] }), 'done');
-  assert.equal(at({ out: [3, 3, 1, 1, 1, 1, 1] }), 'over');
-  assert.equal(at({ out: [3, 1, 1, 1, 1, 1, 1] }), 'mix');
-  assert.equal(at({ in: [1, 1, 1, 1, 1], out: [1], open: 1 }), 'few');
-  assert.equal(at({ in: [1, 1], open: 2 }), 'dead');
-  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], missed: 1 }), 'missed');
-  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], missed: 1, minutes: 60 }), 'hour');
-  assert.equal(at({ out: [3, 2, 1, 1, 1, 1, 1], minutes: 61 }), 'ten');
+test('a lean switches only when the other side is clearly past even', () => {
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .55), 'CAR');
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .5), 'CAR');
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .495), 'CAR');
+  assert.equal(Rules.leanAfter('CAR', 'PIT', .494), 'PIT');
 });

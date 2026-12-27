@@ -1,4 +1,4 @@
-// The small fixes: the picks bar, tiny screens, the keyboard, and minus signs.
+// The small fixes: tiny screens, the keyboard, and minus signs.
 // Run: node tests/small.js
 const { chromium } = require('playwright');
 const { HOST, serve, go } = require('./serve.js');
@@ -22,7 +22,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   }
   await Promise.all([320, 390].map(async width => {
     const page = await board(width);
-    for (const view of ['card', 'best', 'all', 'nfl', 'cfb', 'pm', 'how', 'live', 'review']) {
+    for (const view of ['card', 'best', 'all', 'nfl', 'cfb', 'pm', 'how', 'lean', 'live', 'review']) {
       await go(page, view);
       const row = page.locator('[data-open][aria-expanded=false]').first();
       if (await row.count()) await row.click();
@@ -32,20 +32,12 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   }));
 
   const page = await board(1280);
-  ok('no bar before the first pick', !await page.locator('#slip').isVisible());
-  await go(page, 'nfl');
-  const side = page.locator('[data-s=CAR]');
-  await side.evaluate(e => e.scrollIntoView({ block: 'center' }));
-  const y = (await side.boundingBox()).y;
-  await side.click();
-  ok('the first pick brings it in without a shift', await page.locator('#slip').isVisible() && (await side.boundingBox()).y == y);
-  ok('the page uses a true minus', /CAR −2\.5/.test(await page.innerText('#txt')), await page.innerText('#txt'));
-  await page.click('#cp');
-  ok('copied picks use a plain hyphen', /CAR -2\.5, 2 units$/.test(await page.evaluate(() => window.copied)), await page.evaluate(() => window.copied));
+  await go(page, 'nfl'); await page.locator('[data-s=CAR]').click(); await go(page, 'card');
+  ok('the page uses a true minus', /Panthers −2\.5/.test(await page.innerText('#list')), await page.innerText('#list'));
 
-  await go(page, 'card');
+  await go(page, 'lean');
   await page.focus(`[data-jump="${id.KC}"]`); await page.keyboard.press('Enter');
-  ok('opening a tile moves focus to its game', await page.evaluate(() => document.activeElement.dataset.open) == id.KC);
+  ok('opening a lean moves focus to its game', await page.evaluate(() => document.activeElement.dataset.open) == id.KC);
   await page.locator(`details[data-d="${id.KC}-pm"] summary`).click();
   const chart = page.locator(`.ch[data-ch="${id.KC}"]`), says = () => chart.getAttribute('aria-valuetext');
   await chart.focus();

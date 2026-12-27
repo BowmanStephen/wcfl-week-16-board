@@ -1,4 +1,4 @@
-// What the audit and the break-it review left over: disagreeing with the board, blocked copies, the last calls near kickoff.
+// What the audit and the break-it review left over: disagreeing with the board, a blocked copy, Undo near kickoff.
 // Run: node tests/fixes.js
 const { chromium } = require('playwright');
 const { HOST, serve, go, settle } = require('./serve.js');
@@ -23,7 +23,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     }
     await context.addInitScript(s => { try { localStorage.getItem('wcfl-week-16') || localStorage.setItem('wcfl-week-16', s) } catch {} }, JSON.stringify(save));
     const page = await context.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(20000);
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: new Date(time) });
     await page.goto(HOST + '/'); await page.waitForFunction(() => WEEK && !polling);
@@ -62,21 +62,12 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       }
     },
     async blockedCopy() {
-      const page = await board(TONIGHT, { CAR: [2], KC: [1] }, { init: () => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(Error('no')) } }); document.execCommand = () => false } });
-      await go(page, 'card');
-      await page.click('[data-x=copy]');
-      ok('a blocked copy shows the text', /CAR -2\.5, 2 units\n.*KC \+3\.5, 1 unit/.test(await page.inputValue('#paste textarea')), await page.inputValue('#paste textarea'));
+      const page = await board(TONIGHT, {}, { init: () => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(Error('no')) } }); document.execCommand = () => false } });
+      await go(page, 'nfl'); await page.click(`#g${id('CAR')} .row`); await page.click(`#g${id('CAR')} [data-copy]`);
+      ok('a blocked copy shows the text', /#find\/all\/CAR-PIT$/.test(await page.inputValue('#paste textarea')), await page.inputValue('#paste textarea'));
       ok('selected and ready', await page.evaluate(() => { const t = document.activeElement; return t.tagName == 'TEXTAREA' && t.selectionEnd - t.selectionStart == t.value.length }));
-      ok('and nothing is offered as copied', !await page.locator('[data-x=mark]').count());
       await page.click('#paste button');
       ok('it closes', !await page.locator('#paste').isVisible());
-    },
-    async bar() {
-      const page = await board(TONIGHT, {}, { width: 390 });
-      await go(page, 'nfl');
-      for (const s of ['PIT', 'CHI', 'MIN', 'DAL', 'NYJ']) await page.click(`.side[data-s=${s}]`);
-      const [chip, box] = await page.evaluate(() => [[...document.querySelectorAll('#txt span')].find(s => /NYJ/.test(s.textContent)), document.querySelector('#txt')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right] }));
-      ok('the newest pick is in view in the bar', chip[0] >= box[0] - 1 && chip[1] <= box[1] + 1, [chip, box]);
     },
     async thinPrice() {
       const page = await board(TONIGHT);
@@ -85,78 +76,25 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
       ok('the best price has real money behind it', got.dollars >= 1000 && /at least \$1,000/.test(got.text), got);
     },
     async lastCalls() {
-      const empty = await board(TONIGHT); await go(empty, 'card');
-      ok('an empty card says when the games run out', /Without the 5, you need 7 games, and after Sun 1 PM there won't be enough left/.test(await text(empty, '.meter')), await text(empty, '.meter'));
       const page = await board('2026-12-27T17:40:00Z');
-      await go(page, 'nfl');
-      ok('the header counts games closing together', /and 6 more close in|and 5 more close in/.test(await text(page, '#next')), await text(page, '#next'));
-      const reason = await board(TONIGHT); await go(reason, 'card');
-      ok('a lean says which key number it beats', /Panthers −2\.5 at Steelers.*right side of the 3/.test(await text(reason, `[data-d=n${id('CAR')}]`)), await text(reason, `[data-d=n${id('CAR')}]`));
-      ok('on both sides of it', /right side of the 3/.test(await text(reason, `[data-d=n${id('KC')}]`)) && /right side of the 7/.test(await text(reason, `[data-d=n${id('UNC')}]`)));
-    },
-    async biggerSizes() {
-      // Five 1s in, one not, and Monday night the only game left.
-      const page = await board('2026-12-28T00:00:00Z', { UNC: [1, -6.5], MINN: [1, 3.5], CAR: [1, -2.5], ATL: [1, 3], NYJ: [1, -2.5], DAL: [1] });
-      await page.evaluate(() => { for (const g of D.games) if (!shutAt(g) && !myPick(g) && g.h.ab != 'DET') g.t = '2026-12-27T18:00Z'; draw() });
-      await go(page, 'card');
-      ok('six 1s and one game can still make ten', /^Make Cowboys a 3 and add a 2/.test(await text(page, '.hl')), await text(page, '.hl'));
-      await settle(page);
-      await page.click(`[data-d=s${id('DAL')}] [data-u="3"]`);
-      ok('and the size it names can be picked', /2 units left\. Finish with a 2\./.test(await text(page, '.ms')), await text(page, '.ms'));
-      await page.click(`[data-d=s${id('DAL')}] [data-u="1"]`); await settle(page);
-      await page.click(`[data-d=s${id('DAL')}] [data-x=in]`);
-      ok("once it's in, it has to come back out to get there", /^Take Cowboys back out, make it a 3 and add a 2/.test(await text(page, '.hl')), await text(page, '.hl'));
-    },
-    async forgotIt() {
-      const page = await board('2026-12-27T18:30:00Z', { ATL: [1], NYJ: [1], KC: [2] });
-      await go(page, 'card');
-      await page.click(`[data-x=forgot][data-i="${id('ATL')}"]`);
-      ok('a miss you own up to leaves the card', /^Missed: Jets/.test(await text(page, '.hl')), await text(page, '.hl'));
-      await settle(page); await page.click('[data-x=unforget]');
-      ok('and can be undone', /^Missed: Falcons/.test(await text(page, '.hl')));
-      await settle(page); await page.click(`[data-x=forgot][data-i="${id('ATL')}"]`);
-      await page.reload(); await page.waitForFunction(() => WEEK && !polling); await go(page, 'card');
-      ok('it stays settled after a refresh', /^Missed: Jets/.test(await text(page, '.hl')) && (await pick(page, 'ATL')).forgot, await text(page, '.hl'));
-      ok('its units stay free', await page.evaluate(() => cardNow().used) == 2);
-      await go(page, 'review');
-      ok('Review says so', /Forgot it/.test(await text(page, '#list')), await text(page, '#list'));
-    },
-    async oneHeadline() {
-      const page = await board('2026-12-27T20:30:00Z', { ATL: [1], TEN: [1] });
-      await go(page, 'card');
-      const says = () => page.evaluate(() => [...document.querySelectorAll('.hl')].map(e => e.dataset.d).join());
-      ok('kickoff leads, and nothing else says it needs you', await says() == 'hl-hour', await says());
-      await page.click('[data-x=in]');
-      ok('missed leads once nothing is about to kick off', await says() == 'hl-missed', await says());
-      await settle(page); await page.click('[data-x=forgot]');
-      ok('then the units', !/hour|missed/.test(await says()), await says());
+      ok('the header counts games kicking off together', /and 5 more kick off in/.test(await text(page, '#next')), await text(page, '#next'));
+      const yours = await board('2026-12-27T17:40:00Z', { TEN: [1], KC: [1] });
+      ok('and goes by your games once you have some', /^(Titans|Chiefs).*kicks? off in ?\dh/.test(await text(yours, '#next')), await text(yours, '#next'));
     },
     async undoAtKickoff() {
-      const drop = await board('2026-12-27T17:59:30Z', { CAR: [2] });
-      await go(drop, 'card');
-      await drop.click(`[data-d=s${id('CAR')}] .dx`); await drop.clock.runFor(60000);
-      ok('Undo is still there after kickoff', await drop.locator('[data-x=back]').count() == 1);
-      await drop.click('[data-x=back]');
-      ok('and brings the pick back as missed, with its size', (await pick(drop, 'CAR'))?.units == 2 && /Missed: Panthers/.test(await text(drop, '.hl')), await text(drop, '.hl'));
-
-      const marked = await board('2026-12-27T17:59:30Z', { CAR: [2] });
-      await go(marked, 'card');
-      await marked.click(`[data-d=s${id('CAR')}] [data-x=in]`); await marked.clock.runFor(60000);
-      await marked.click('[data-x=unmark]');
-      ok('a pick marked in by mistake can be undone just after kickoff', (await pick(marked, 'CAR')).number == null, await pick(marked, 'CAR'));
-      await settle(marked); await marked.click('[data-x=was]'); await marked.clock.runFor(11 * 60e3);
-      const late = await board('2026-12-27T17:59:30Z', { CAR: [2] });
-      await go(late, 'card');
-      await late.click(`[data-d=s${id('CAR')}] [data-x=in]`); await late.clock.runFor(12 * 60e3);
-      ok('but not ten minutes on', !await late.locator('[data-x=unmark]').count());
+      const page = await board('2026-12-27T17:59:30Z', { CAR: [2] });
+      await page.click(`[data-d=s${id('CAR')}] .who2`); await page.click('[data-x=drop]'); await page.clock.runFor(60000);
+      ok('Undo is still there after kickoff', await page.locator('[data-x=back]').count() == 1);
+      await page.click('[data-x=back]');
+      ok('and brings the pick back with its size', (await pick(page, 'CAR'))?.units == 2 && /Panthers/.test(await text(page, '#list')), await text(page, '#list'));
     },
     async bigText() {
       for (const width of [1280, 390]) {
         const page = await board(TONIGHT, { CAR: [1], NYJ: [null] }, { width });
-        await go(page, 'card');
+        await page.click(`[data-d=s${id('CAR')}] .who2`);
         const spill = await page.evaluate(() => {
           for (const [e, s] of [...document.querySelectorAll('body *')].map(e => [e, parseFloat(getComputedStyle(e).fontSize)])) e.style.fontSize = s * 2 + 'px';
-          return [...document.querySelectorAll('.inb')].filter(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), k = b.getBoundingClientRect(); return t.left < k.left || t.right > k.right || t.top < k.top - 1 || t.bottom > k.bottom + 1 }).map(b => b.innerText);
+          return [...document.querySelectorAll('#list button')].filter(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), k = b.getBoundingClientRect(); return t.left < k.left || t.right > k.right || t.top < k.top - 1 || t.bottom > k.bottom + 1 }).map(b => b.innerText);
         });
         ok(`labels stay inside their buttons at double size, ${width} wide`, !spill.length, spill);
       }

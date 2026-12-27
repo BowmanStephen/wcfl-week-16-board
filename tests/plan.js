@@ -1,0 +1,183 @@
+// Did the plan make it onto the board? One check for each thing the workflow page and the ticket board promised, on the real page with made-up feeds.
+//   node tests/plan.js                 every promise. Exits 1 if one the board kept has broken, or a gap has been closed and this list is out of date
+//   node tests/plan.js --break         breaks a copy of the board once for each promise, and exits 1 if any check misses it
+//   node tests/plan.js --shots <dir>   also saves what each check was looking at, and results.json
+// `is` says where a promise stands: made, changed (built another way on purpose), partly, missing or waiting (built, but not switched on).
+// `see` has to be true for all of them. `gap` is the part that isn't there, and has to stay false until someone builds it.
+const { chromium } = require('playwright');
+const fs = require('node:fs'), path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { Moments: { THURSDAY, SUNDAY, PLAYING, OVER }, week, id, entry, pick, final, kickoff, line, open, week17 } = require('./open.js');
+
+const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const breaking = process.argv.includes('--break'), at = process.argv.indexOf('--shots'), shots = at > 0 && process.argv[at + 1];
+const losing = { ...entry('CAR', 2, 'Right side of the 3'), ...kickoff('CAR', .553), ...final('CAR', 18, 20), ...entry('TEN', 1), ...kickoff('TEN', .56), ...final('TEN', 14, 28), ...entry('NYJ', 1, 'Home number'), ...kickoff('NYJ', .47), ...final('NYJ', 17, 24) };
+const ten = { ...pick('UNLV', 2), ...pick('CAR', 2), ...pick('UNC', 1), ...pick('KC', 1), ...pick('MINN', 1), ...pick('ATL', 1), ...pick('NYJ', 1), ...pick('TEN', 1) };
+
+const PROMISES = [
+  // --- One pick, start to finish
+  { id: 'lean', part: 'A pick\u2019s week', says: 'A lean belongs to the board until you take it', tickets: ['leans'], is: 'made',
+    open: { now: THURSDAY, view: 'lean' }, shot: '#list', shotFirst: true, broken: ['index.html', 'data-take="1"', 'data-nope="1"'],
+    see: async b => { const was = await b.text(); await b.snap('#list'); await b.go('card'); const none = await b.text(); await b.go('lean'); await b.tap('[data-take]'); await b.go('card'); return /aren't your picks unless you take them/.test(was) && /No picks yet/.test(none) && /Panthers/.test(await b.text(line('CAR'))) } },
+  { id: 'lean-moves', part: 'A pick\u2019s week', says: 'A lean can change with the market', tickets: [], is: 'made',
+    open: { now: THURSDAY, feeds: { home: { PIT: -3 } }, view: 'nfl' }, shot: `#g${id('CAR')}`, broken: ['rules.js', 'chance < .495 ? other : side', 'side'],
+    see: async b => /Lean PIT/.test(await b.text(`#g${id('CAR')}`)) },
+  { id: 'pick', part: 'A pick\u2019s week', says: 'A pick has your units, and they\u2019re still there after a refresh', tickets: ['save', 'units'], is: 'made',
+    open: { now: THURSDAY, view: 'nfl' }, shot: line('CAR'), broken: ['card.js', 'size(g, b) { if (fits(g, +b.u))', 'size(g, b) { if (0)'],
+    see: async b => { await b.tap(`#g${id('CAR')} [data-s=CAR]`); await b.go('card'); await b.tap(`${line('CAR')} .who2`); await b.tap(`${line('CAR')} [data-u="3"]`); await b.load(); await b.go('card'); return /3 units/.test(await b.text(line('CAR'))) } },
+  { id: 'reason', part: 'A pick\u2019s week', says: 'A pick asks for your reason, and has to be marked as in on Splash', tickets: ['reason', 'enter', 'warn', 'forgot', 'headline', 'copy'], is: 'changed', note: 'Built, then taken out on Dec 27: you asked for picks to be simple. A pick counts from the moment you make it, at that day\u2019s number.',
+    open: { now: THURSDAY, view: 'nfl' }, shot: line('CAR'), broken: ['card.js', '{ side, units, number: contestNumber(g, side), at', '{ side, units, number: null, at'],
+    see: async b => { await b.tap(`#g${id('CAR')} [data-s=CAR]`); const p = (await b.saved())['more:' + id('CAR')]; await b.go('card'); await b.tap(`${line('CAR')} .who2`); return p.number == -2.5 && !await b.page.locator('#list input').count() && !/Splash|Mark|Why/.test(await b.text()) } },
+  { id: 'live-pick', part: 'A pick\u2019s week', says: 'Once it kicks off, a pick shows the score and whether it\u2019s covering', tickets: ['tiles'], is: 'made',
+    open: { now: PLAYING, save: entry('CAR', 2), feeds: { scores: { CAR: [10, 7, 'Q2', '1:10'] } }, view: 'card' }, shot: line('CAR'), broken: ['index.html', 'covering:n=>`Covering by', 'covering:n=>`Up by'],
+    see: async b => /CAR 10, PIT 7, Q2 1:10.*Covering by 0\.5/.test(await b.text(line('CAR'))) },
+  { id: 'graded', part: 'A pick\u2019s week', says: 'When the game ends, it\u2019s graded on your number', tickets: ['rules'], is: 'made',
+    open: { now: OVER, save: entry('CAR', 2), feeds: { scores: { CAR: [20, 18] } }, view: 'card' }, shot: line('CAR'), broken: ['index.html', "lost:'Lost'", "lost:'Won'"],
+    see: async b => /CAR 20, PIT 18.*Lost/.test(await b.text(line('CAR'))) },
+
+  // --- What the plan said was wrong
+  { id: 'pick-word', part: 'What the plan said was wrong', says: '\u201cPick\u201d only ever means a side you took', tickets: ['leans'], is: 'made',
+    open: { now: THURSDAY, view: 'nfl' }, shot: `#g${id('CAR')}`, broken: ['index.html', '"the board\'s lean"', '"your pick"'],
+    see: async b => { const g = `#g${id('CAR')}`; await b.tap(`${g} .row`); const words = () => b.page.locator(`${g} .pm`).first().evaluate(e => e.textContent); const before = await words(); await b.tap(`${g} [data-s=PIT]`); const after = await words(); return /the board's lean/.test(before) && !/your pick/.test(before) && /your pick/.test(after) } },
+  { id: 'record', part: 'What the plan said was wrong', says: 'Take Steelers +2.5, lose 24-10, and you lost while the board won', tickets: ['record'], is: 'made',
+    open: { now: OVER, save: entry('PIT', 1), feeds: { scores: { CAR: [24, 10] } }, view: 'card' }, shot: '.sum', broken: ['card.js', "['lost', sum(x => x.state == 'lost'", "['lost', sum(x => x.state == 'won'"],
+    see: async b => { const you = await b.text('.sum'); await b.go('lean'); return /1 lost/.test(you) && !/won/.test(you) && /the board is 1-0/.test(await b.text()) } },
+  { id: 'separate', part: 'What the plan said was wrong', says: 'Your picks and the board\u2019s leans share one page', tickets: ['leans'], is: 'changed', note: 'They\u2019re apart since Dec 27. My picks has only yours, and the board\u2019s are under Games, in Leans.',
+    open: { now: PLAYING, save: { ...entry('CAR', 2), ...entry('PHI', 1) }, view: 'card' }, shot: '#list', broken: ['card.js', '<p class="foot">${add}', '<p class="foot">The board leans${add}'],
+    see: async b => await b.page.locator('#list li').count() == 2 && !/lean|board|to cover|edge/i.test(await b.text()) },
+  { id: 'best-rule', part: 'What the plan said was wrong', says: 'Your best rule sits on the games it fits, with the evidence one tap away', tickets: ['proof'], is: 'made',
+    open: { now: THURSDAY, view: 'best' }, shot: `#g${id('UNLV')}`, broken: ['index.html', "if(x<1)return'';const [size", "if(x<9)return'';const [size"],
+    see: async b => { const g = `#g${id('UNLV')}`; await b.tap(`${g} [data-proof]`); return /2 points past your number on UNLV.*3218-2715.*54\.2%.*opening lines, not contest lines/.test(await b.text(g)) && !await b.page.locator(`#g${id('KC')} [data-proof]`).count() } },
+  { id: 'next-week', part: 'What the plan said was wrong', says: 'Next week is a new file, with no new code, and Week 16 picks stay in Week 16', tickets: ['week'], is: 'made',
+    open: { now: '2027-01-02T18:00:00Z', save: entry('CAR', 2), files: week17(), view: 'card' }, shot: 'header', broken: ['index.html', "K='wcfl-week-'+week", "K='wcfl-week-16'"],
+    see: async b => /Week 17/.test(await b.text('header')) && !await b.page.locator(line('CAR')).count() && await b.page.evaluate(() => Object.keys(P).length == 0) },
+  { id: 'results', part: 'What the plan said was wrong', says: 'A win looks different from a loss', tickets: ['tiles'], is: 'made',
+    open: { now: OVER, feeds: { scores: { SDSU: [25, 47], ILL: [24, 27], TB: [20, 17] } }, view: 'lean' }, shot: '.lean', broken: ['parts.js', '<span class="mk ${state}">', '<span class="mk">'],
+    see: async b => await b.page.locator('.lean .mk.won svg').count() == 1 && await b.page.locator('.lean .mk.lost svg').count() == 1 && await b.page.locator('.lean .mk.push svg').count() == 1 && /SDSU 25, UNLV 47/.test(await b.text(`[data-d=l${id('UNLV')}]`)) },
+  { id: 'price-age', part: 'What the plan said was wrong', says: 'Every price shows how old it is', tickets: ['age'], is: 'made',
+    open: { now: SUNDAY, feeds: { down: true }, view: 'nfl' }, shot: `#g${id('CAR')} .cov`, shotFirst: true, broken: ['parts.js', "age ? `<small>", "0 ? `<small>"],
+    see: async b => { const g = `#g${id('CAR')}`; await b.tap(`${g} .row`); await b.snap(`${g} .cov`); return (await b.page.locator(`${g} .cov`).first().locator('p').allInnerTexts()).every(t => /(Wed|Thu) \d+:\d\d/.test(t)) && (await b.go('watch'), (await b.page.locator(`[data-d=w${id('CAR')}] .wc p`).allInnerTexts()).every(t => /(Wed|Thu) \d+:\d\d/.test(t))) } },
+  { id: 'models', part: 'What the plan said was wrong', says: 'The market gap leads, and the models wait behind a tap', tickets: ['lead'], is: 'made',
+    open: { now: THURSDAY, view: 'cfb' }, shot: `#g${id('UNC')}`, broken: ['index.html', "<summary>Injuries, models, form and calls</summary>", "</details><details open><summary>Injuries, models, form and calls</summary>"],
+    see: async b => { const g = `#g${id('UNC')}`; await b.tap(`${g} .row`); const body = await b.text(`${g} .body`); return /Half a point better than the market/.test(body) && body.indexOf('Half a point') < body.indexOf('Sportsbooks') && !await b.page.locator(`${g} .ml`).isVisible() } },
+
+  // --- Words and rules
+  { id: 'words', part: 'Words and rules', says: 'Eleven words, each with one meaning', tickets: ['words'], is: 'changed', note: 'Ten. Entry went when a pick started to count as soon as you make it.',
+    see: () => ['Slate', 'Number', 'Market', 'Gap', 'Lean', 'Pick', 'Legal card', 'Take', 'Call', 'Grade'].every(w => read('GLOSSARY.md').includes(`**${w}**`)) && /GLOSSARY\.md/.test(read('AGENTS.md')) && read('AGENTS.md').split('\n').length < 100 && !/form and takes/.test(read('index.html')) },
+
+  // --- The places
+  { id: 'places', part: 'The places', says: 'Eight tabs become four places', tickets: ['tabs'], is: 'changed', note: 'There are three: My picks, Games and Watch. Live, the leans and the edges are filters in Games, and Review opens from My picks.',
+    open: { now: THURSDAY }, shot: 'nav', broken: ['index.html', "'how']", "]"],
+    see: async b => { const nav = await b.text('nav'); await b.go('all'); const sub = await b.text('#sub'); return /^My picks Games Watch$/.test(nav.trim()) && ['Edges', 'All', 'NFL', 'College', 'Live', 'Leans', 'Markets', 'What works'].every(t => sub.includes(t)) } },
+  { id: 'opens', part: 'The places', says: 'It opens on the place that fits the moment', tickets: ['tabs'], is: 'changed', note: 'It always opens on My picks, so you know where you\u2019ll be.',
+    open: { now: PLAYING, save: entry('CAR', 2) }, shot: '#list', broken: ['index.html', "?'review':'card')", "?'review':'watch')"],
+    see: async b => { const during = await b.page.evaluate(() => f); await b.pass(8 * 36e5); await b.load(); return during == 'card' && await b.page.evaluate(() => f) == 'card' } },
+  { id: 'links', part: 'The places', says: 'Every place and game has its own link, and Back works', tickets: ['link'], is: 'made',
+    open: { now: THURSDAY, link: '#find/nfl/CAR-PIT' }, shot: `#g${id('CAR')} .row`, broken: ['index.html', 'function readLink(){', 'function readLink(){return null;'],
+    see: async b => { const opened = await b.page.locator(`#g${id('CAR')} .body`).count(); await b.go('watch'); await b.page.goBack(); return opened == 1 && await b.page.evaluate(() => f) == 'nfl' } },
+
+  { id: 'rank', part: 'Find', says: 'Games are ranked by how far the market has moved past your number', tickets: ['rank', 'rows'], is: 'made',
+    open: { now: THURSDAY, view: 'best' }, shot: '#list', broken: ['index.html', 'x:Math.abs(x)}', 'x:9-Math.abs(x)}'],
+    see: async b => { const L = await b.page.evaluate(() => [...document.querySelectorAll('#list article')].map(a => edgeOf(D.games.find(g => 'g' + g.id == a.id)).x)); return /Your number beats the market/.test(await b.text()) && await b.page.locator('#list article').first().getAttribute('id') == 'g' + id('UNLV') && L[0] > L.at(-1) && L.every((x, i) => !i || x <= L[i - 1]) } },
+  { id: 'league', part: 'Find', says: 'League is a filter', tickets: ['tabs'], is: 'made',
+    open: { now: THURSDAY, view: 'cfb' }, shot: '#sub', broken: ['index.html', "g=>g.lg=='CFB'", '()=>1'],
+    see: async b => await b.page.evaluate(() => [...document.querySelectorAll('#list article')].every(a => D.games.find(g => 'g' + g.id == a.id).lg == 'CFB')) && await b.page.locator('#list article').count() > 3 },
+  { id: 'fresh-lines', part: 'Find', says: 'Sportsbook lines refresh by themselves', tickets: ['fresh', 'lines'], is: 'made',
+    open: { now: THURSDAY, view: 'nfl' }, shot: `#g${id('CAR')} .body`, broken: ['index.html', 'g.mk=tied.includes(g.mk)?g.mk:', 'tied.includes(g.mk)?g.mk:'],
+    see: async b => { const g = `#g${id('CAR')}`; await b.tap(`${g} .row`); const was = await b.text(`${g} .gap`); b.feeds.home = { PIT: 3.5 }; await b.pass(70000); return /Half a point better.*market −3/.test(was) && /1 point better.*market −3\.5/.test(await b.text(`${g} .gap`)) } },
+
+
+  { id: 'danger', part: 'Live', says: 'Your entries come first, with the closest to flipping on top', tickets: ['danger', 'order'], is: 'made',
+    open: { now: PLAYING, save: { ...entry('ATL', 1), ...entry('CAR', 2) }, feeds: { scores: { CAR: [10, 7, 'Q2', '1:10'], TB: [3, 17, 'Q2', '2:00'], ARI: [0, 1, 'Q2', '4:02'] } }, view: 'live' }, shot: '#list', broken: ['index.html', 'mine?s?.m==null?99:Math.abs(s.m):0', 'mine?s?.m==null?99:-Math.abs(s.m):0'],
+    see: async b => JSON.stringify(await b.page.$$eval('#list article', L => L.slice(0, 2).map(a => a.id.slice(1)))) == JSON.stringify([id('CAR'), id('ATL')]) },
+  { id: 'stale', part: 'Live', says: 'A score that stops updating says so', tickets: ['stale'], is: 'made',
+    open: { now: PLAYING, save: entry('CAR', 2), feeds: { scores: { CAR: [10, 7, 'Q2', '1:10'] } }, view: 'live' }, shot: `#g${id('CAR')}`, broken: ['index.html', 'Date.now()-s.at>12e4', 'Date.now()-s.at>12e9'],
+    see: async b => { const before = await b.text(`#g${id('CAR')}`); b.feeds.down = true; for (let i = 0; i < 3; i++) await b.pass(60000); const t = await b.text(`#g${id('CAR')}`); return /Covering by 0\.5/.test(before) && /Score from 2:\d\d PM ET/.test(t) && !/Covering/.test(t) } },
+
+  { id: 'two-grades', part: 'Review', says: 'Each entry gets two grades: the result, and whether your number was good at kickoff', tickets: ['grade', 'kick'], is: 'made',
+    open: { now: OVER, save: losing, view: 'review' }, shot: '[data-d=rvs-goodLost]', broken: ['rules.js', 'Math.round(kick * 1000) > 500', 'Math.round(kick * 1000) < 500'],
+    see: async b => /Panthers.*Titans/.test(await b.text('[data-d=rvs-goodLost]')) && /Jets/.test(await b.text('[data-d=rvs-lucky]')) },
+  { id: 'kick-price', part: 'Review', says: 'The board keeps the price from kickoff', tickets: ['kick'], is: 'made',
+    open: { now: '2026-12-27T17:50:00Z', save: entry('CAR', 2), view: 'review' }, shot: null, broken: ['index.html', "if(seen.length)d['kick:'", "if(0)d['kick:'"],
+    see: async b => { await b.pass(11 * 60e3); const was = JSON.stringify((await b.saved())['kick:' + id('CAR')]); await b.load(); await b.pass(60000); return !!was && was != 'undefined' && was == JSON.stringify((await b.saved())['kick:' + id('CAR')]) } },
+  { id: 'big-number', part: 'Review', says: 'One big number, then a sentence that says what it means', tickets: ['page'], is: 'made',
+    open: { now: OVER, save: losing, view: 'review' }, shot: '.big1', broken: ['index.html', '${good} of ${judged.length}`', '${judged.length}`'],
+    see: async b => /^2 of 3 numbers were better than even at kickoff\. You went 1-2 and won 1 unit\. Good numbers, bad bounces/.test(await b.text('.big1')) },
+  { id: 'question', part: 'Review', says: 'One question about the pick that surprised you most, and your answer is kept', tickets: ['page'], is: 'made',
+    open: { now: OVER, save: losing, view: 'review' }, shot: '.ask', broken: ['index.html', "d['answer:'+i]=e.target.value", '0'],
+    see: async b => { const q = await b.text('.ask label'); await b.page.fill('#ans', 'Same number, every time'); await b.load(); await b.go('review'); return /Titans.*Would you take that number again\?/.test(q) && await b.page.inputValue('#ans') == 'Same number, every time' } },
+  { id: 'starters', part: 'Review', says: 'The question comes with sentence starters', tickets: [], is: 'made',
+    open: { now: OVER, save: losing, view: 'review' }, shot: '.ask', broken: ['index.html', 'a.value=next;', ''],
+    see: async b => { await b.tap('.ask [data-start]'); return await b.page.locator('.ask [data-start]').count() >= 2 && await b.page.inputValue('#ans') == "I'd take it again because " } },
+  { id: 'what-works', part: 'Review', says: 'What works moves into Review', tickets: [], is: 'changed', note: 'It\u2019s a filter in Games, next to the games it applies to. Each label on a game links to it.',
+    open: { now: THURSDAY, view: 'how' }, shot: '#list', broken: ['index.html', "'pm','how']", "'pm']"], see: async b => /Take numbers the market has left behind/.test(await b.text()) },
+  { id: 'season', part: 'Review', says: 'Weeks add up into a season, yours beside the board\u2019s', tickets: ['season', 'who'], is: 'waiting', note: 'It adds up on one device. Sharing picks between your phone and laptop is built and tested, but not switched on. It needs the deploy from your Mac.',
+    open: { now: OVER, save: losing, feeds: { scores: {} }, view: 'review' }, shot: '#list', broken: ['index.html', 'you:L.map(', 'you:[].map('],
+    see: async b => { await b.tap('[data-span=season]'); await b.page.waitForSelector('.ssn'); const t = await b.text(); return /You 1-2 1 2 of 3/.test(t) && /The board \d-\d/.test(t) && /too few to judge/.test(t) && /only on this device/.test(t) } },
+
+  // --- Shared parts
+  { id: 'parts', part: 'Shared parts', says: 'Five shared parts, each drawn the same way in every place', tickets: [], is: 'changed', note: 'Four now. The units meter went with the old card, and My picks draws a plain line instead of the tile.',
+    open: { now: PLAYING, save: { ...entry('CAR', 2), ...entry('KC', 1) }, view: 'card' }, shot: null, broken: ['parts.js', 'No pick yet', ''],
+    see: async b => {
+      const empty = await b.page.evaluate(() => /No pick yet/.test(Parts.tile()) && /no line/.test(Parts.gap()) && /No price yet/.test(Parts.price()) && /Every game has closed/.test(Parts.kickoff()));
+      // One change to the shared tile has to show up everywhere it's used.
+      await b.page.evaluate(() => { const was = Parts.tile; Parts.tile = o => was({ ...o, name: 'One change' }) });
+      for (const v of ['watch', 'live', 'review']) { await b.go(v); await b.page.evaluate(() => draw()); if (!/One change/.test(await b.text())) return false }
+      return empty } },
+
+  // --- The small fixes
+  { id: 'narrow', part: 'Small fixes', says: 'Nothing scrolls sideways on a 320-wide phone', tickets: ['narrow'], is: 'made',
+    open: { now: THURSDAY, save: ten, width: 320 }, shot: null, broken: ['index.html', '</style></head>', '#list{min-width:500px}</style></head>'],
+    see: async b => { for (const v of ['watch', 'best', 'all', 'pm', 'how', 'card', 'live', 'review']) { await b.go(v); if (await b.page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) return false } return true } },
+  { id: 'keys', part: 'Small fixes', says: 'Charts read out from the keyboard', tickets: ['keys'], is: 'made',
+    open: { now: THURSDAY, view: 'nfl' }, shot: '.ch', broken: ['index.html', 'ArrowLeft:i-1', 'ArrowLeft:i'],
+    see: async b => { const g = `#g${id('CAR')}`; await b.tap(`${g} .row`); await b.tap(`${g} summary`); const c = b.page.locator(`${g} .ch`); await c.focus(); const was = await c.getAttribute('aria-valuetext'); await b.page.keyboard.press('ArrowLeft'); const now = await c.getAttribute('aria-valuetext'); return was != now && /% to win/.test(now) } },
+  { id: 'minus', part: 'Small fixes', says: 'Every negative number on the page uses the same minus', tickets: ['type'], is: 'made',
+    open: { now: THURSDAY, view: 'all' }, shot: `#g${id('CAR')}`, shotFirst: true, broken: ['index.html', "'$1−')", "'$1-')"],
+    see: async b => { await b.snap(`#g${id('CAR')}`); for (const v of ['all', 'card', 'watch', 'pm']) { await b.go(v); if (/(^|\s)-\d/.test(await b.text())) return false } return /−2\.5/.test(await b.text()) } },
+  { id: 'icon', part: 'Small fixes', says: 'A tab icon and a link preview', tickets: ['icon'], is: 'waiting', note: 'Both are in. The last step is yours: paste the link into a chat and see if the preview looks right.',
+    see: () => { const h = read('index.html'); return /rel="icon"[^>]*icon\.svg/.test(h) && /og:title/.test(h) && fs.existsSync(path.join(root, 'icon.svg')) } },
+
+  // --- Behind the page
+  { id: 'relay', part: 'Behind the page', says: 'Kalshi prices follow the week file', tickets: ['relay'], is: 'waiting', note: 'Merged and tested, but not deployed. Week 16 prices still work. Week 17 won\u2019t have Kalshi prices until it\u2019s deployed from your Mac.',
+    see: () => spawnSync('node', ['--test', 'tests/relay.test.js'], { cwd: root }).status == 0 },
+  { id: 'practice', part: 'Behind the page', says: 'A practice Sunday, scoring rules with tests, and a check that breaks the board on purpose', tickets: ['practice', 'rules', 'break'], is: 'made',
+    see: () => spawnSync('node', ['--test', 'tests/rules.test.js'], { cwd: root }).status == 0 && /practice/.test(read('package.json')) && fs.existsSync(path.join(root, 'tests/practice/run.js')) && /planted/.test(read('tests/record.js')) },
+  { id: 'workflow', part: 'Behind the page', says: 'Each place goes through all eight steps of the workflow', tickets: ['life', 'three'], is: 'partly', note: 'My picks, Games, Live and Review each have a map of their states, and each has been tried for breaks.',
+    see: () => ['find', 'card', 'live', 'review'].every(p => fs.existsSync(path.join(root, `docs/flows/${p}.md`))) },
+];
+
+// Runs one promise against the board, or against a copy with one thing broken.
+async function check(browser, p, wrong) {
+  let files = { ...(p.open?.files || {}) }, b;
+  if (wrong) { const [name, was, now] = p.brokenAs ? [p.broken[0], ...p.brokenAs] : p.broken, body = read(name); if (!body.includes(was)) return { stale: true }; files[name] = body.replaceAll(was, now) }
+  const picture = async q => { if (!shots || wrong) return; const type = { path: path.join(shots, p.id + '.jpg'), type: 'jpeg', quality: 82, animations: 'disabled' };
+    if (!q) return b.page.screenshot(type);
+    const e = b.page.locator(q).first(); await e.evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - 90)); const r = await e.boundingBox();
+    await b.page.screenshot({ ...type, clip: { x: 0, y: Math.max(0, r.y - 10), width: b.page.viewportSize().width, height: Math.min(r.height + 20, 844 - Math.max(0, r.y - 10)) } }) };
+  try {
+    if (p.open) { b = await open(browser, { ...p.open, scale: shots ? 2 : 1, feeds: structuredClone(p.open.feeds || {}), files }); b.files = files; b.snap = picture }
+    const see = !!await p.see(b);
+    if (p.open && !p.shotFirst) await picture(p.shot);
+    const gap = p.gap && !wrong ? !!await p.gap(b) : false;
+    return { see: see && !b?.errors.length, gap, dead: b?.errors.length > 0, errors: b?.errors };
+  } catch (e) { return { see: false, gap: false, dead: !b || b.errors.length > 0, errors: [...(b?.errors || []), e.message.split('\n')[0]] } } finally { await b?.close() }
+}
+
+(async () => {
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  const browser = await chromium.launch(), queue = PROMISES.filter(p => !breaking || p.broken), results = {};
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let p; (p = queue.shift());) results[p.id] = await check(browser, p, breaking) }));
+  await browser.close();
+  let bad = 0;
+  for (const p of PROMISES) { const r = results[p.id]; if (!r) continue;
+    const right = breaking ? !r.stale && !r.dead && !r.see : r.see && !r.gap; if (!right) bad++;
+    console.log(right ? 'ok  ' : 'FAIL', breaking ? `notices when it breaks: ${p.id}` : `${p.is.padEnd(8)}${p.says}`, right ? '' : r.stale ? 'the line it breaks has changed' : breaking && r.dead ? 'the copy did not run at all, so this proves nothing: ' + r.errors : breaking ? 'it did not notice' : r.gap ? 'this gap is closed, so move it to made' : JSON.stringify(r.errors || '')) }
+  if (!breaking) {
+    const count = PROMISES.reduce((n, p) => ({ ...n, [p.is]: (n[p.is] || 0) + 1 }), {});
+    console.log(Object.entries(count).map(([k, n]) => `${n} ${k}`).join(', '));
+    if (shots) fs.writeFileSync(path.join(shots, 'results.json'), JSON.stringify(PROMISES.map(({ id, part, says, tickets, is, note }) => ({ id, part, says, tickets, is, note, ...results[id] })), null, 1));
+  }
+  console.log(bad ? `${bad} failed` : 'All right');
+  process.exitCode = bad ? 1 : 0;
+})();

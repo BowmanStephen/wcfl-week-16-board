@@ -29,7 +29,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     const page = await context.newPage();
     page.on('pageerror', e => ok('no page error', false, e.message));
     await page.clock.install({ time: NOW });
-    const open = async (query = '') => { await page.goto(HOST + '/' + query); await page.waitForSelector('article, .unit, .li, .wr, [data-retry]') };
+    const open = async (query = '') => { await page.goto(HOST + '/' + query); await page.waitForSelector('article, .li, .none, [data-retry]') };
     return { page, open };
   }
   const tabs = async page => (await go(page, 'all'), page.$$eval('#sub button', bs => bs.map(b => b.dataset.f)));
@@ -49,15 +49,15 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     }
     await go(page, 'nfl');
     await page.click('[data-s=CAR]');
-    ok('a pick can be made', /1 to put in/.test(await page.innerText('#txt')), await page.innerText('#txt'));
+    ok('a pick can be made', await page.evaluate(() => mine().length) == 1);
 
     await open('?week=16');
     ok('an earlier week still opens', await page.textContent('h1') == 'WCFL Week 16 board', await page.textContent('h1'));
-    ok("Week 17's pick isn't in Week 16", !/CAR/.test(await page.innerText('#txt')) && await page.evaluate(() => !picked().length));
+    ok("Week 17's pick isn't in Week 16", /No picks yet/.test(await page.innerText('#list')), await page.innerText('#list'));
     await go(page, 'nfl');
     await page.click('[data-s=KC]');
     await open();
-    ok("Week 16's pick isn't in Week 17", await page.evaluate(() => picked().map(g => P['pick:' + g.id]).join()) == 'CAR', await page.innerText('#txt'));
+    ok("Week 16's pick isn't in Week 17", /Panthers/.test(await page.innerText('#list')) && !/Chiefs/.test(await page.innerText('#list')), await page.innerText('#list'));
     await open('?week=nope');
     ok('an unknown week opens the latest', await page.textContent('h1') == 'WCFL Week 17 board');
     await page.context().close();
@@ -67,20 +67,19 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
     const { page, open } = await board({});
     await page.addInitScript(() => localStorage.setItem('wcfl-week-16', JSON.stringify({ 'pick:401873144': 'CAR' })));
     await open();
-    ok('picks saved before weeks had files still load', /CAR/.test(await page.innerText('#txt')), await page.innerText('#txt'));
+    ok('picks saved before weeks had files still load', /Panthers −2\.5/.test(await page.innerText('#list')), await page.innerText('#list'));
   }
 
   for (const missing of ['weeks/index.json', 'weeks/16.json']) {
     const files = { [missing]: null }, { page, open } = await board(files);
     await open();
     ok(`says so when ${missing} won't load`, /didn’t load/.test(await page.innerText('#list')), await page.innerText('#list'));
-    ok('no empty picks bar behind it', !await page.isVisible('#slip'));
     await page.click('[data-retry]');
     await page.waitForSelector('[data-retry]');
     delete files[missing];
     await page.click('[data-retry]');
-    await page.waitForSelector('.wr');
-    ok('trying again opens the board', await page.locator('.wr').count() > 8);
+    await page.waitForSelector('.none');
+    await go(page, 'all'); ok('trying again opens the board', await page.locator('article').count() > 8);
   }
 
   await browser.close();
