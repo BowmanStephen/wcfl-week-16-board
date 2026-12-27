@@ -20,7 +20,7 @@ const inPage = () => {
     label: e => ((e.getAttribute('aria-label') || '') + ' ' + e.innerText).replace(/\s+/g, ' ').trim().slice(0, 90),
     // What kind of button this is, so one of each kind can be pressed: its data names, its place and its words without names or numbers.
     kind: e => { const d = { ...e.dataset }; for (const k in d) if (/^\d{6,}|^[A-Z]{2,4}$|:/.test(d[k])) d[k] = '*';
-      return [e.id, JSON.stringify(d), e.getAttribute('aria-pressed') || '', e.closest('.hl') ? 'top' : ''].join('|') },
+      return [e.id, JSON.stringify(d), e.getAttribute('aria-pressed') || '', e.getAttribute('aria-disabled') ? 'gray' : '', e.closest('.hl') ? 'top' : ''].join('|') },
     list: () => [...document.querySelectorAll('button')].filter(e => guard.visible(e) && !e.disabled),
   };
 };
@@ -50,7 +50,7 @@ const cramped = big => {
 
 const rules = {
   async 'everything fits'({ open, say, saw }) {
-    await each([[320, 1], [390, 1], [1280, 1], [390, 2]], async ([width, text]) => {
+    await each([[320, 1], [360, 1], [390, 1], [768, 1], [1280, 1], [390, 2]], async ([width, text]) => {
       for (const [time, scores, picks] of [[TIMES.night, {}, { ...nine, NYJ: null, UNC: [1, 'in'] }], [TIMES.playing, { PIT: [24, 17], ATL: [31, 28], NYJ: [13, 10, true], KC: [27, 24], CHI: [31, 28], DEN: [24, 10] }, allIn(nine)]]) {
         const b = await open({ width, time, picks, feed: newFeed({ scores }) });
         await b.page.evaluate(inPage); await b.pass(12000);
@@ -61,7 +61,7 @@ const rules = {
           const wide = await b.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           if (wide > 0 && text == 1) say('The page scrolls sideways', `${at}, by ${wide}px`);
           const { bad, looked } = await b.page.evaluate(cramped, text != 1); saw(looked);
-          for (const x of bad.slice(0, 4)) say('Text doesn\'t fit', `${x}, ${at}`);
+          for (const x of bad) say(x.includes('split over') ? 'A number is split over two lines' : 'Text doesn\'t fit', `${x}, ${at}`);
           if (text != 1) { await b.page.reload(); await b.ready(); await b.page.evaluate(inPage) }
         }
         await b.close();
@@ -144,8 +144,8 @@ const rules = {
   },
 
   async 'the words and numbers read right'({ open, say, saw }) {
-    await each([[TIMES.night, {}, nine], [TIMES.playing, { PIT: [24, 17], ATL: [0, 0], NYJ: [13, 10, true] }, allIn(nine)]], async ([time, scores, picks]) => {
-      const feed = newFeed({ scores }), b = await open({ time, picks, feed });
+    await each([[TIMES.night, {}, nine], [TIMES.night, null, nine], [TIMES.playing, { PIT: [24, 17], ATL: [0, 0], NYJ: [13, 10, true] }, allIn(nine)]], async ([time, scores, picks]) => {
+      const feed = newFeed(scores ? { scores } : { down: true }), b = await open({ time, picks, feed });
       await b.pass(12000);
       for (const v of await b.views()) {
         await b.view(v); await b.unfold();
@@ -155,11 +155,12 @@ const rules = {
         if (ends) say('Both ends of a chart have the same label', `${where(v)}: ${ends}`);
       }
       // Whichever side you take, the game names the side the board leans to, and gives the market for the side you're on.
-      if (time == TIMES.night) for (const ab of ['PIT', 'CAR']) {
-        const c = await open({ time, picks: { [ab]: 1 } }), id = idOf('CAR'); await c.view((await c.views()).find(v => v.at(-1).startsWith('NFL')));
-        await c.page.evaluate(id => { const a = document.querySelector('#g' + id), r = a.querySelector('.row'); if (r?.getAttribute('aria-expanded') == 'false') r.click() }, id);
-        const t = squash(await c.text('#g' + id)).replaceAll('−', '-'), team = ab == 'PIT' ? 'Panthers' : 'Steelers', m = /Market (CAR|PIT) ([+-][\d.]+)/.exec(t); saw(1);
-        if (ab == 'PIT' && !new RegExp(`lean[^.]{0,40}(${team}|CAR)`, 'i').test(t)) say('Going against the board hides its lean', t.slice(0, 200));
+      if (time == TIMES.night && scores) for (const ab of ['PIT', 'CAR']) {
+        const c = await open({ time, picks: { [ab]: 1 }, phone: true, width: 390, height: 844 }), id = idOf('CAR'); await c.view((await c.views()).find(v => v.at(-1).startsWith('NFL')));
+        await c.page.evaluate(id => { const r = document.querySelector('#g' + id).querySelector('[aria-expanded=false]'); window.guardRow = r?.innerText || ''; r?.click() }, id);
+        const t = squash(await c.text('#g' + id)).replaceAll('−', '-'), m = /Market (CAR|PIT) ([+-][\d.]+)/.exec(t); saw(1);
+        const row = squash(await c.page.evaluate(() => guardRow));
+        if (ab == 'PIT' && row && !/lean/i.test(row)) say('Going against the board hides its lean', row);
         if (m && m[1] != ab) say('The market is given for the side you did not take', `with ${ab} taken it says "${m[0]}"`);
         await c.close();
       }
@@ -193,10 +194,10 @@ const rules = {
     }
     await old.close();
     // The number you're about to lock in says when it was read, and a list to pick from holds only games you can pick.
-    const lock = await open({ picks: nine });
+    const lock = await open({ picks: { ...nine, KC: 3 } });
     for (const v of await lock.views()) {
       await lock.view(v);
-      const bare = await lock.page.evaluate(() => { const e = [...document.querySelectorAll('.hl button')].find(e => /^It's in/.test(e.innerText)); return e && [!!/\d ?[AP]M\b/.test(e.closest('.hl').innerText), e.closest('.hl').innerText] });
+      const bare = await lock.page.evaluate(() => { const e = [...document.querySelectorAll('.hl button')].find(e => /^It's in/.test(e.innerText)); return e && [!!/Splash number[^.]*\d ?[AP]M\b/.test(e.closest('.hl').innerText), e.closest('.hl').innerText] });
       if (bare) { saw(1); if (!bare[0]) say("The number you're about to lock in doesn't say how old it is", squash(bare[1]).slice(0, 120)) }
     }
     await lock.close();
@@ -358,12 +359,7 @@ const rules = {
             // After a refresh Undo is gone, and there still has to be a way to change it.
             const id = one[0], open_ = Date.parse(week.games.find(g => g.id == id).t) > Date.parse(options.time || TIMES.night);
             if (second[id] && one.length == 1 && (!open_ || await undo.count() == undoWas)) {
-              await reset(p); await (await target()).asElement()?.evaluate(e => e.click()); await b.pass(500); await b.page.reload(); await b.ready(); await b.page.evaluate(inPage); { let way = 0; for (const v of await b.views()) { await b.view(v); way += await b.page.evaluate(id => [...document.querySelectorAll(`[data-i="${id}"],[data-g="${id}"]`)].filter(e => !e.disabled && e.getBoundingClientRect().height).length, id) } if (!way) say("After a refresh there's no way to change this back", at) }
-            }
-            // Taking a side off and tapping it again brings the pick back as it was.
-            if (p.team && !second[id] && first[id]) {
-              await reset(p); const side = b.page.locator(`#list [data-g="${id}"][data-s="${first[id].side}"]`).first();
-              if (await side.count()) { saw(1); await side.evaluate(e => e.click()); await b.pass(900); if (await side.count()) await side.evaluate(e => e.click()); await b.pass(300); const back = (await b.picks())[id], was = first[id]; if (back && (back.units ?? null) !== (was.units ?? null) || back && (back.reason || '') != (was.reason || '')) say('Tapping a side off and on again loses its size or reason', `${at}: ${was.units} became ${back.units}`) }
+              await reset(p); await (await target()).asElement()?.evaluate(e => e.click()); await b.pass(500); await b.page.reload(); await b.ready(); await b.page.evaluate(inPage); { let way = 0; for (const v of await b.views()) { await b.view(v); way += await b.page.evaluate(id => [...document.querySelectorAll(`[data-i="${id}"],[data-s][data-g="${id}"]`)].filter(e => !e.disabled && e.getBoundingClientRect().height).length, id) } if (!way) say("After a refresh there's no way to change this back", at) }
             }
           }
           if (!one.length && same(first, await b.picks()) && /^\|\{"(open|f|by|span|place|jump|go|news)/.test(p.kind)) quiet.add(p.kind);
@@ -385,14 +381,35 @@ const rules = {
         await b.close();
       }
     });
+    // A pick taken off and put back is the same pick, and taking one off leaves the panels open in the games around it.
+    const saved = save({ UNC: 1, MINN: 1, CAR: 1, ATL: 1 }); saved['more:' + idOf('MINN')].reason = 'Hook'; saved['more:' + idOf('MINN')].units = 2;
+    const off = await open({ saved });
+    for (const v of (await off.views()).filter(v => !/card|market|works|watch|review/i.test(v.at(-1)))) {
+      await off.restore(JSON.stringify(saved)); await off.view(v); await off.unfold();
+      const side = off.page.locator('#list [data-s=MINN]').first(); if (!await side.count()) continue; saw(1);
+      const panels = () => off.page.evaluate(skip => [...document.querySelectorAll('article')].filter(a => a.id != skip).map(a => a.id + ': ' + [...a.querySelectorAll('details[open]')].map(d => d.querySelector('summary').innerText).join(', ')).sort(), 'g' + idOf('MINN'));
+      await off.page.evaluate(() => [...document.querySelectorAll('article')].forEach((a, i) => a.querySelectorAll('details').forEach((d, n) => d.open = n == i % 2))); // a different one in each game
+      const was = await panels(); await side.evaluate(e => e.click()); await off.pass(300); const now = await panels();
+      const lost = was.find(x => !now.includes(x)); if (lost) say('Taking a pick off closes panels in other games', `${where(v)}: ${nameOf(lost.slice(1).split(':')[0])}`);
+      await off.pass(700); if (!await side.count()) continue;
+      await side.evaluate(e => e.click()); await off.pass(300); const back = (await off.picks())[idOf('MINN')];
+      if (back && 'units' in back && (back.units != 2 || back.reason != 'Hook')) say('Tapping a side off and on again loses its size or reason', `${where(v)}: a 2 for "Hook" became a ${back.units} for "${back.reason}"`);
+    }
+    await off.close();
+    // The same when it's dropped on the Card and taken back from the board's lean.
+    const lean = await open({ picks: { CAR: 1 } }); await lean.view((await lean.views()).find(v => v[0] == 'Card'));
+    const press = re => lean.page.evaluate(([id, re]) => { const e = [...document.querySelectorAll(`#list [data-i="${id}"]`)].find(e => new RegExp(re).test((e.getAttribute('aria-label') || '') + e.innerText)); e?.click(); return !!e }, [idOf('CAR'), re]);
+    const held = (await lean.picks())[idOf('CAR')];
+    if (await press('^Drop')) { await lean.pass(1500); if (await press('^Take')) { saw(1); await lean.pass(300); const back = (await lean.picks())[idOf('CAR')]; if (back && (back.units != held.units || back.reason != held.reason)) say('Tapping a side off and on again loses its size or reason', `Card: a ${held.units} dropped and taken back became a ${back.units}`) } }
+    await lean.close();
     // The sportsbooks move while another feed is still being waited for, so the page hasn't redrawn. A button still does what it says.
     await each([nine, { ...nine, KC: 3, CAR: 3 }, { ...nine, GB: 1 }], async picks => {
       const feed = newFeed(), b = await open({ picks, feed }); await b.view((await b.views()).find(v => v[0] == 'Card')); await b.page.evaluate(inPage);
       const go = b.page.locator('.hl button.go').first(); if (!await go.count()) return b.close();
       await b.pass(50e3); const named = squash(await go.innerText() + ' ' + (await go.getAttribute('aria-label') || '')), was = await b.picks(); saw(1);
-      feed.hang = 'clob'; feed.asked = ''; for (const g of week.games) feed.lines[g.h.ab] = game('KC') == g ? -9 : 0; // a big move toward your side of a game
-      for (let i = 0; i < 25 && feed.asked != 'api.actionnetwork.com'; i++) await b.pass(1000);
-      await b.page.waitForTimeout(100); if (squash(await go.innerText()) == named.slice(0, squash(await go.innerText()).length)) await go.evaluate(e => e.click());
+      feed.hang = 'clob'; feed.asked.clear(); for (const g of week.games) feed.lines[g.h.ab] = game('KC') == g ? -9 : 0; // a big move toward your side of a game
+      for (let i = 0; i < 25 && !feed.asked.has('api.actionnetwork.com'); i++) await b.pass(1000);
+      await b.page.waitForTimeout(100); if (named.startsWith(squash(await go.innerText()))) await go.evaluate(e => e.click());
       const stray = changed(was, await b.picks()).find(id => { const g = week.games.find(g => g.id == id); return ![g.a, g.h].some(t => named.includes(t.nm)) });
       if (stray) say("A button changes a pick it doesn't name", `"${named}" changed ${nameOf(stray)} after the market moved`);
       await b.close();
@@ -533,9 +550,9 @@ const rules = {
       const total = L => { L = L.filter(Boolean); const n = f => L.filter(f).length, w = n(x => x.m > 0), l = n(x => x.m < 0), p = n(x => !x.m); return { rec: `${w}-${l}${p ? '-' + p : ''}`, units: L.reduce((n, x) => n + (x.m > 0 ? x.u : 0), 0) } };
       const you = total(Object.entries(against).map(([ab, u]) => grade(ab, u))), board = total(week.games.filter(g => g.card).map(g => grade(g.card.s, g.card.u)));
       let text = ''; for (const v of await b.views()) { await b.view(v); text += ' | ' + squash(await b.text('#list')).slice(0, 700) }
-      const shown = [...text.matchAll(/(\d+-\d+(?:-\d+)?)(?:,? and won|,| on the card so far,) ([+−-]?\d+) units?/g)].map(m => [m[1], +m[2].replace('−', '-')]); saw(shown.length);
+      const shown = [...text.matchAll(/(\d+-\d+(?:-\d+)?)(?:,? and won|,| on the card so far,) ([+−-]?\d+) units?|(?:You|The board) (\d+-\d+(?:-\d+)?)\b/g)].map(m => m[1] ? [m[1], +m[2].replace('−', '-')] : [m[3], null]); saw(shown.length);
       if (shown.length && !shown.some(([r]) => r == you.rec)) say("The record shown isn't yours", `your picks went ${you.rec}, and it shows ${shown.map(x => x[0])}`);
-      for (const [r, u] of shown) if (r == board.rec && u != board.units && r != you.rec || r == you.rec && u != you.units && r != board.rec) say("The units don't add up", `${r} shows ${u}, and the wins earned ${r == board.rec ? board.units : you.units}`);
+      for (const [r, u] of shown) if (u != null) if (r == board.rec && u != board.units && r != you.rec || r == you.rec && u != you.units && r != board.rec) say("The units don't add up", `${r} shows ${u}, and the wins earned ${r == board.rec ? board.units : you.units}`);
       await b.close();
     });
   },

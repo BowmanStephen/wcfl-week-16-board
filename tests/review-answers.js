@@ -1,7 +1,8 @@
-// Review: the kickoff price kept for another number, the answer box when you empty it, and picks with no size.
+// Review: the kickoff price kept for another number, the answer box when you empty it, picks with no size,
+// and the season's count of games with no score.
 // Run: node tests/review-answers.js
 const { chromium } = require('playwright');
-const { open, save, newFeed, game, TIMES } = require('./guards/site.js');
+const { open, save, newFeed, game, week, TIMES } = require('./guards/site.js');
 let failed = 0;
 const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : JSON.stringify(got)) };
 
@@ -22,6 +23,16 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
 
   const d = await review(save({ CAR: [null, 'in'] })), all = await d.text('main');
   ok('no "0 units" for a win with no size', !/\b0 units/.test(all) && /1-0/.test(all), all);
-  await d.close(); await browser.close();
+  await d.close();
+
+  // Your own game counts among the ones with no score, even when the board had no pick on it.
+  const own = week.games.find(g => !g.card && Date.parse(g.t) < Date.parse(TIMES.late) - 864e5), unscored = [];
+  for (const picks of [{}, { [own.a.ab]: [1, 'in'] }]) {
+    const e = await review(save(picks), { feed: newFeed({ down: true }), time: '2026-12-30T12:00:00Z' }); await e.page.click('[data-span=season]'); await e.pass(1000);
+    unscored.push(+(/(\d+) finished games? ha(?:s|ve) no score/.exec(await e.text('#list'))?.[1] || 0)); await e.close();
+  }
+  ok('the season says when your own game has no score', unscored[1] == unscored[0] + 1, unscored);
+
+  await browser.close();
   process.exitCode = failed ? 1 : 0;
 })();

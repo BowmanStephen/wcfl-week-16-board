@@ -30,9 +30,9 @@ function save(picks = {}) {
 
 // What each feed answers. A guard changes `feed` and lets time pass.
 //   win: {away team: chance}   cover: a shift for every cover price   kalshi: a shift for Kalshi only   scores: {home team: [away, home, over?]}
-//   lines: {home team: points the sportsbooks have moved}   hang: a feed, by part of its address, that never answers
+//   lines: {home team: points the sportsbooks have moved}   hang: a feed, by part of its address, that never answers   asked: the feeds the page has called
 //   down: true refuses every feed   text: put in front of every word the feeds send
-const newFeed = o => ({ win: {}, cover: {}, kalshi: {}, scores: {}, lines: {}, hang: '', down: false, text: '', ...o });
+const newFeed = o => ({ win: {}, cover: {}, kalshi: {}, scores: {}, lines: {}, hang: '', asked: new Set(), down: false, text: '', ...o });
 const clamp = p => String(Math.min(.98, Math.max(.02, p)).toFixed(3));
 function answer(feed, url, now) {
   const at = url.hostname;
@@ -70,7 +70,7 @@ async function open(browser, { root = path.join(__dirname, '../..'), time = TIME
         const body = fs.readFileSync(file);
         return await route.fulfill({ body: swap && /\.(html|js|json)$/.test(name) ? swap(name, body.toString()) : body, contentType: TYPES[path.extname(name)] });
       }
-      feed.asked = url.hostname;
+      feed.asked.add(url.hostname);
       if (feed.down) return await route.abort();
       if (feed.hang && url.hostname.includes(feed.hang)) return;
       if (req.method() == 'OPTIONS') return await route.fulfill({ status: 204, headers: OPEN });

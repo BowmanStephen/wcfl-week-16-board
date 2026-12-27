@@ -177,6 +177,7 @@ article{padding:0 8px 8px;margin-bottom:6px}.side{gap:9px;min-height:48px;paddin
 .mk svg{flex:none;width:11px;height:10px}.mk path{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .mk.covering{background:var(--k);color:var(--c);box-shadow:none}.mk.won{background:var(--tx);color:var(--card);box-shadow:none}
 @media(max-width:640px){.unit.on .wide{font-size:min(10.2vw,42px)}.unit.u2.on .wide{font-size:min(22vw,92px)}}
+@media(max-width:374px){nav{gap:1px}}
 @media(max-width:359px){.side .nm{flex-basis:0}.cov{grid-template-columns:repeat(3,auto);gap:4px 12px}.cov .wide{font-size:23px}}
 /* The headline on Card: the next thing to do */
 .hl{display:grid;gap:12px;margin:0 0 12px;padding:16px;border-radius:var(--r);background:var(--card)}.hl h2{margin:0;font-size:21px}.hl .ht p{color:var(--mu);font-size:15px}.hl.hot{box-shadow:inset 0 0 0 3px light-dark(#b3260b,#ffb39c)}.hl.hot h2{color:light-dark(#b3260b,#ffb39c)}
@@ -590,6 +591,8 @@ if(game?.isConnected&&(!a.isConnected||a.disabled))game.focus({preventScroll:tru
 // A reason being typed in the headline carries on in the slip, where the same pick has the same field.
 else if(head&&!a.isConnected){const r=a.dataset.r&&$('#r'+a.id.slice(1));if(r){const at=a.selectionStart;r.focus();r.setSelectionRange(at,at)}else $('.hl')?.focus({preventScroll:true})}
 else if(li&&!a.isConnected)$(`[data-d="${li.replace('s','m')}"]`)?.focus({preventScroll:true})
+// A game that stops leading Live markets still has its own row there.
+else if(a.dataset.d&&a.dataset.go&&!a.isConnected)$(`[data-d="row-${a.dataset.go}"] button`)?.focus({preventScroll:true})
 // A game that leaves the view hands the keyboard to the next one down.
 else if(game&&!game.isConnected)(after.slice(after.indexOf(game)).find(x=>x.isConnected)||$('#nav [aria-current]'))?.focus({preventScroll:true})};
 // Games get shorter and change places when they kick off, end, or trade places. Hold the page still around what you're looking at:
