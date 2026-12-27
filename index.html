@@ -226,7 +226,8 @@ html{scroll-padding:76px 0 24px}
       if (Date.now() - Number(sessionStorage.getItem('wcfl-healed')) < 6e4) return fail();
       sessionStorage.setItem('wcfl-healed', String(Date.now()));
       const files = [location.pathname + location.search, ...[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean)];
-      await Promise.all(files.map(u => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(15000) })));
+      // Read each one to the end. Reloading sooner would cut off a slow download, and the old copy could stay.
+      await Promise.all(files.map(async u => (await fetch(u, { cache: 'reload', signal: AbortSignal.timeout(15000) })).arrayBuffer()));
       location.reload();
     } catch { fail() }
   }
