@@ -39,7 +39,7 @@ After kickoff a line can't be changed. Tapping it opens the game.
 
 ## Events
 
-- **Open a link of picks.** `#put=16/PIT+2.5x2,LV-3x1` is Steelers +2.5 for two and Raiders -3 for one in Week 16. It replaces the week's card with the one you have on Splash, even after kickoff. It's all or nothing. The picks stay in the browser, because what follows `#` is never sent. A real card's link is private: never put one in the repo or a pull request.
+- **Open a link of picks.** `#put=16/PIT+2.5x2,LV-3x1` is Steelers +2.5 for two and Raiders -3 for one in Week 16. It replaces the week's card with the one you have on Splash, even after kickoff. It's all or nothing. Undo takes back only what the link did: a pick you've changed since in another tab or on another device stays as it is. An Undo for a pick you removed before the link goes. The picks stay in the browser, because what follows `#` is never sent. A real card's link is private: never put one in the repo or a pull request.
 - **Take a side.** On any game before its kickoff. It counts from that moment, and there's nothing to confirm. It takes today's number and keeps it when Splash moves.
 - **Change the size.** 1, 2, 3 or 5. A size that would go past ten is grayed out.
 - **Change the number.** Half a point at a time, for when Splash gave you something else.
