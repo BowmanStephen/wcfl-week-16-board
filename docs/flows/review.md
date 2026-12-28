@@ -36,6 +36,7 @@ The week looked back on, and the season. The words are in [GLOSSARY.md](../../GL
 | Season, loading | "Loading the season" | Wait | Earlier weeks arrive or fail |
 | Season, didn't load | That earlier weeks didn't load, and that your picks are still saved | Try again | They load |
 | Season, nothing finished | 0-0, and the board's own record | Go to This week | Your first graded pick |
+| Season, no picks in this browser | "No picks here", how to get them from your other devices, and the board's own record | Open your private link | Your picks arriving |
 | Season, too few | Your record, and that it's too soon to judge | Copy the history | 30 graded picks |
 | Season, enough | The same without the warning | Copy the history | Nothing |
 

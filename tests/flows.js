@@ -22,7 +22,7 @@ const lastWeek = { 'weeks/index.json': '{"weeks":["15","16"]}', 'weeks/15.json':
 const MAPS = {
   card: {
     'Page states': [
-      ['No picks yet', { now: THURSDAY, view: 'card' }, /^No picks here The picks you've put in on Splash show here, with how each one is doing\.$/],
+      ['No picks yet', { now: THURSDAY, view: 'card' }, /^No picks here The picks you've put in on Splash show here, with how each one is doing\. If your picks are on another device, open your private link here once and they show up\.$/],
       ['Put in from a link', { now: PLAYING, view: 'card', link: '#put=16/PIT+2.5x2,SF-3.5x2' }, /^2 picks put in from your link\. Undo 4 of 10/],
       ['Units left', { now: THURSDAY, view: 'card', save: entry('CAR', 2) }, /^2 of 10 2 to come 8 units left to use/],
       ['Ten used', { now: THURSDAY, view: 'card', save: tenUnits }, /^10 of 10 10 to come Open/],
@@ -104,7 +104,8 @@ const MAPS = {
     Season: [
       ['Season, loading', { now: OVER, view: 'review', span: true, hang: true, files: lastWeek }, /Loading the season/],
       ["Season, didn't load", { now: OVER, view: 'review', span: true, files: slow }, /The earlier weeks didn’t load.*Try again/],
-      ['Season, nothing finished', { now: OVER, view: 'review', span: true, save: carWins }, /0-0 No finished picks yet.*The board 1-0/],
+      ['Season, nothing finished', { now: OVER, view: 'review', span: true, save: { ...carWins, 'pick:401873155': 'DET' } }, /0-0 No finished picks yet.*The board 1-0/],
+      ['Season, no picks in this browser', { now: OVER, view: 'review', span: true, save: carWins }, /No picks here If your picks are on another device, open your private link here once.*The board 1-0/],
       ['Season, too few', { now: OVER, view: 'review', span: true, save: { ...won('CAR', .55), ...carWins } }, /1 graded pick is too few to judge/],
       ['Season, enough', { now: OVER, view: 'review', span: true, save: many, last: many, files: lastWeek }, /^(?!.*too few).*50-0/],
     ],

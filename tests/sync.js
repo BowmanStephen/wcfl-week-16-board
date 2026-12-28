@@ -47,8 +47,16 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   ok('it leaves the address bar', await phone.page.evaluate(() => location.hash) == '', await phone.page.url());
   ok('and opens on a line that says it worked', /Shared between your devices, last synced/.test(await phone.page.innerText('#list')), await phone.page.innerText('#list'));
 
+  await laptop.open();
+  ok('with no picks and no link, My picks says how to get them', /open your private link here once/.test(await laptop.page.innerText('#list')), await laptop.page.innerText('#list'));
+  await go(laptop.page, 'review'); await laptop.page.click('[data-span=season]');
+  await laptop.page.waitForSelector('.ssn');
+  const empty = await laptop.page.innerText('#list');
+  ok('and Season says the picks are missing, not 0-0', /No picks here/.test(empty) && /open your private link here once/.test(empty) && !/You\s+0-0/.test(empty), empty);
   await laptop.open('#sync=' + KEY); await laptop.state('on');
   ok('the second device gets them', await laptop.picks() == 'CAR', await laptop.picks());
+  await go(laptop.page, 'card');
+  ok('and stops asking for the link', !/private link/.test(await laptop.page.innerText('#list')), await laptop.page.innerText('#list'));
   await laptop.tap('KC'); await laptop.pass(3500);
   await phone.pass(121e3);
   ok('a pick made there arrives here without a refresh', await phone.picks() == 'CAR,KC', await phone.picks());
