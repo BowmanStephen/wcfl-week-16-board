@@ -135,9 +135,9 @@ test('a pick is graded on its own number, to the half point', () => {
   assert.equal(at(-3.5), 'lost');
 });
 
-test('a lean switches only when the other side is clearly past even', () => {
-  assert.equal(Rules.leanAfter('CAR', 'PIT', .55), 'CAR');
-  assert.equal(Rules.leanAfter('CAR', 'PIT', .5), 'CAR');
-  assert.equal(Rules.leanAfter('CAR', 'PIT', .495), 'CAR');
-  assert.equal(Rules.leanAfter('CAR', 'PIT', .494), 'PIT');
+test('the market has turned on a lean only when it is clearly under even', () => {
+  assert.equal(Rules.turned(.55), false);
+  assert.equal(Rules.turned(.5), false);
+  assert.equal(Rules.turned(.495), false);
+  assert.equal(Rules.turned(.494), true);
 });

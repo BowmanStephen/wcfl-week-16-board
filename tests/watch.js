@@ -82,8 +82,8 @@ const summary = { header: { competitions: [{ competitors: [{ team: { id: '29', a
       b.feeds.home.PIT = 2; b.feeds.win.SF = .45; await b.open();
       const t = await b.text('.chg');
       ok('coming back counts from when you left', /since Fri 9:3\d AM/.test(t), t);
-      ok('a line that turned a lean says so', /Steelers market \+3 to \+2 lean switched from CAR Fri/.test(t), t);
-      ok('and so does its row', /Line moved 1 point from .*Lean switched from CAR Fri/.test(await b.text(row('CAR'))), await b.text(row('CAR')));
+      ok('a line that went against a lean says so', /Panthers market −3 to −2 away from the board's lean/.test(t), t);
+      ok('and so does its row', /Line moved 1 point away from the board's lean from /.test(await b.text(row('CAR'))), await b.text(row('CAR')));
       await b.page.evaluate(id => pi.state.change(d => { d['pick:' + id] = 'CAR' }), id('CAR'));
       ok('a line that went against your pick says so', /Panthers market −3 to −2 against you/.test(await b.text('.chg')), await b.text('.chg'));
       ok('so does a win chance', /Chiefs 60\.0% to 55\.0% to win away from the board's lean/.test(t), t);

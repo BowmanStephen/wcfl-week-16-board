@@ -19,9 +19,9 @@ const Rules = {
     };
   },
 
-  // What a lean does when the market turns. `chance` is what the sportsbooks give the leaned side to cover, 0 to 1.
-  // It switches to the other side, and only once that side is clearly past even, so it can't flicker. This is the whole rule: change it here.
-  leanAfter: (side, other, chance) => (chance < .495 ? other : side),
+  // Whether the market has turned on a lean. `chance` is what the sportsbooks give the leaned side to cover, 0 to 1.
+  // The lean stays put and the board says so, only once it's clearly under even, so the words can't flicker.
+  turned: chance => chance < .495,
 
   // Where a pick is in its week.
   /** @param {{started: boolean, final: boolean, off?: boolean}} game */

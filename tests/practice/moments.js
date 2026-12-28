@@ -126,6 +126,6 @@ module.exports = [
   },
   {
     name: '13-nothing-started', at: '2026-12-24T12:00:00-05:00', scores: {}, entries: { 'SDSU@UNLV': ['UNLV', -4.5, 3] },
-    expect: { record: '', feeds: [], units: '3 of 10 3 to come 7 units left to use', tiles: { SDSU: 'you have UNLV' }, mine: { UNLV: '3 units' } },
+    expect: { record: '', feeds: [], units: '3 of 10 3 to come 7 units left to use', tiles: { UNLV: 'your pick too' }, mine: { UNLV: '3 units' } },
   },
 ];
