@@ -8,7 +8,7 @@ The board opens here. The board's record is beside yours, but its leans and edge
 
 | State | What you see | Your one main action | What moves it on |
 |---|---|---|---|
-| No picks yet | "No picks here", and what the page is for. It never asks you to pick | Nothing | A link of picks, or taking a side under Games |
+| No picks yet | "No picks here", and what the page is for. If this browser isn't linked, it says to open your private link once. It never asks you to pick | Nothing | A link of picks, or taking a side under Games |
 | Put in from a link | How many picks the link put in, and Undo. If one doesn't fit this week, that nothing changed | Undo, or carry on | Any other press |
 | Units left | The meter with room in it, how many are left, and your picks | Nothing | You take another side, or change a size |
 | Ten used | A full meter, and nothing left to do | Nothing | A kickoff |
