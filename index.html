@@ -312,17 +312,12 @@ if(x%1){const q=lands(g.lg,Math.abs(n));p=up?p/(1-q):(p-q)/(1-q)}else{const q=la
 function setLines(g,L,t){const m=middle(L.map(b=>b[0]));L=L.filter(b=>Math.abs(b[0]-m)<=3);if(L.length<3)return;
 const v=L.map(b=>b[0]),n=x=>v.filter(y=>y==x).length,top=Math.max(...v.map(n)),tied=v.filter(x=>n(x)==top),h=middle(L.map(b=>homeAt(g,b)));
 g.mk=tied.includes(g.mk)?g.mk:tied.sort((a,b)=>Math.abs(a-m)-Math.abs(b-m))[0];g.rng=[Math.min(...v),Math.max(...v)];g.nb=L.length;g.bt=t;
-// The lean only changes sides once the other side is clearly past even, so it can't flicker.
-if((g.side==g.h.ab?1-h:h)>.505)g.side=g.side==g.h.ab?g.a.ab:g.h.ab;g.p=g.side==g.h.ab?h:1-h;moveLean(g)}
-// The board's lean on a game in its card. The week file has the first one, and lean:<game> holds {side, p, mk, at} once the market has turned it:
-// the side, its chance to cover, the home team's market line, and when. Lines stop at kickoff, so it freezes there and that's the side the board is graded on.
-const readLean=(d,g)=>{const x=d['lean:'+g.id];return x&&[g.a.ab,g.h.ab].includes(x.side)&&x.p>0&&x.p<1&&Number.isFinite(x.mk)&&x.at>0&&x.at<Math.min(Date.now()+6e4,Date.parse(g.t))?x:null};
-const leanOf=(g,d=P)=>g.card?readLean(d,g)?.side||g.card.s:g.side;
-function moveLean(g){if(!g.card||shutAt(g))return;const s=leanOf(g),to=Rules.leanAfter(s,opp(g,s).ab,bookCover(g,s));if(to!=s)pi.state.change(d=>{d['lean:'+g.id]={side:to,p:+bookCover(g,to).toFixed(4),mk:g.mk,at:g.bt}})}
-// A switch seen since these lines were taken brings its own lines, so a refresh without the feed still shows why.
-function seenLeans(){for(const g of D.games){const x=g.card&&readLean(P,g);if(x&&x.at>lineTime(g)){g.side=x.side;g.p=x.p;g.mk=x.mk;g.rng=[x.mk,x.mk];g.bt=x.at}}}
-// Where a lean switched from, for the places that show one.
-const switched=g=>g.card&&leanOf(g)!=g.card.s?`from ${g.card.s} ${stampET(readLean(P,g).at)}`:''
+// Lines move the chance to cover, never the side: a lean stays where it was when the week file was written.
+g.p=g.side==g.h.ab?h:1-h}
+// The board's lean: the side on its card, or the week file's side for the other games. It's the side the board is graded on.
+const leanOf=g=>g.card?g.card.s:g.side;
+// The side the sportsbooks like instead, once that's clear, for a game that's still open.
+const booksTurned=g=>!g.off&&!shutAt(g)&&Rules.turned(bookCover(g,leanOf(g)))?opp(g,leanOf(g)).ab:'';
 let booksAsked=0;
 async function pollBooks(){if(Date.now()-booksAsked<6e4)return;booksAsked=Date.now();
 await Promise.allSettled([['nfl','NFL'],['ncaaf','CFB']].map(async([path,lg])=>{const open=D.games.filter(g=>g.lg==lg&&!shutAt(g));if(!open.length)return;
@@ -468,10 +463,8 @@ function spot(g){if(touching&&spots.has(g.id))return spots.get(g.id);
 const p=phase(g),mine=p==0?entry(g):null,s=mine&&standing(g,mine.side,mine.number),t=+new Date(g.t);
 const x={p,mine:!!mine,at:[p,mine?0:1,mine?s?.m==null?99:Math.abs(s.m):0,s?timeLeft(s):0,p==2?-t:t]};spots.set(g.id,x);return x}
 const bySpot=(a,b)=>{const x=spot(a).at,y=spot(b).at,i=x.findIndex((v,i)=>v!=y[i]);return i<0?0:x[i]-y[i]};
-// The note argues for the side the board leaned to when it was written.
 // When a game's note, injuries, public betting, weather and models were last gathered. `at` is set when they're refreshed after the week was put together.
 const noteTime=g=>Date.parse(g.at||D.stamp);
-const wrote=g=>switched(g)&&readLean(P,g).at>noteTime(g)?`<span class="mu">Written when the board leaned ${g.card.s}.</span> `:'';
 function card(g){const w=wx(g),shut=shutAt(g),pk=myPick(g)?.side,m=M.g[g.id],now=shut&&fresh(N.pmAt)?nowWin(g,g.a.ab):null,mine=entry(g),st=shut&&standing(g,focusTeam(g),mine?.number),off=g.off&&OFF[g.off],pw=now??winNow(g,g.a.ab);
 const num=t=>mine?.side==t?sg(mine.number):line(g,t); // yours is the number you took
 const side=(t,o)=>`<button class="side" style="${tone(t.ab,o)}" data-g="${g.id}" data-s="${t.ab}" aria-pressed="${pk==t.ab}" ${shut?'disabled':''} aria-label="${E(t.nm)} ${num(t.ab)} ${E(where(g,t.ab))}${leanOf(g)==t.ab?", the board's lean":''}">${disc(t)}<span class="nm"><span class="fu">${E(t.nm)}</span><span class="ab" aria-hidden="true">${t.ab}</span><small>${t.su}, ATS ${t.all.replace(/-0$/,'')}</small></span><span class="wide">${num(t.ab)}</span></button>`;
@@ -487,9 +480,9 @@ const own=shut&&pk?Parts.tile({small:true,name:team(g,pk).nm,number:num(pk),note
 const row=`<button class="row" data-open="${g.id}" aria-expanded="${on}" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}${off?', '+off.toLowerCase():st?`, ${st.a} to ${st.h}, ${st.state=='old'?'':ft+' '}${st.word}`:''}, details"><span>${line1?`<b class="v">${st&&!off?`${g.a.ab} ${st.a}, ${g.h.ab} ${st.h}`:`${g.a.ab} at ${g.h.ab}`}</b>`:left}</span>${cp&&!on&&!done?`<span class="tg">${cp}</span>`:''}<span class="rt">${right}</span></button>`;
 const head=`<article class="${shut?'shut':''}${line1?' line1':''}" id="g${g.id}" tabindex="-1" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}">${row}${line1?'':(own||`<div class="two">${side(g.a,g.h.ab)}${side(g.h)}</div>`)+proof(g)}`;
 if(!on)return head+'</article>';
-return head+`<div class="body" data-d="${g.id}-body"><div class="top"><span><b>${tm(g.t)}</b>, ${E(g.bowl||g.ven)}${off?`, <b>${off}</b>`:shut?st?`, <b class="v">${clock(st)}</b>`:', closed':''}</span><span>${cp?`<b>${cp}</b>${switched(g)&&`, switched ${switched(g)}`} `:''}<button class="cl" data-copy="${g.id}">Copy link</button></span></div>
+return head+`<div class="body" data-d="${g.id}-body"><div class="top"><span><b>${tm(g.t)}</b>, ${E(g.bowl||g.ven)}${off?`, <b>${off}</b>`:shut?st?`, <b class="v">${clock(st)}</b>`:', closed':''}</span><span>${cp?`<b>${cp}</b>${booksTurned(g)&&`, books like ${booksTurned(g)} now`} `:''}<button class="cl" data-copy="${g.id}">Copy link</button></span></div>
 ${shut?'':gapLine(g)}${off?`<p class="mu">${off}, so any pick on it is void. It isn't a win or a loss, and the units stay used.</p>`:shut?playing(g,st,split)+kickLine(g):`<div class="gm"><div>${split}</div>${read(g)}</div>`}
-${shut?'':`<p class="note">${wrote(g)}${E(g.note)}</p>${meta}`}${gameNews(g)}${shut?`<details data-d="${g.id}-was"><summary>How it looked before kickoff</summary><div style="padding-bottom:18px">${gapLine(g)}${read(g)}<p class="note">${wrote(g)}${E(g.note)}</p>${meta}</div></details>`:''}<details data-d="${g.id}-pm"><summary>Polymarket, for and against</summary>${pmPanel(g)}</details><details data-d="${g.id}"><summary>Injuries, models, form and calls</summary><p class="mu" style="margin-bottom:14px">Everything here is from ${stampET(noteTime(g))}.</p>${modelLanes(g)}<dl>
+${shut?'':`<p class="note">${E(g.note)}</p>${meta}`}${gameNews(g)}${shut?`<details data-d="${g.id}-was"><summary>How it looked before kickoff</summary><div style="padding-bottom:18px">${gapLine(g)}${read(g)}<p class="note">${E(g.note)}</p>${meta}</div></details>`:''}<details data-d="${g.id}-pm"><summary>Polymarket, for and against</summary>${pmPanel(g)}</details><details data-d="${g.id}"><summary>Injuries, models, form and calls</summary><p class="mu" style="margin-bottom:14px">Everything here is from ${stampET(noteTime(g))}.</p>${modelLanes(g)}<dl>
 <dt>Injuries</dt><dd>${E(g.inj)}</dd>
 <dt>DraftKings</dt><dd>${g.a.ab} ${sg(-g.ms)} (${ml(g.ao)}), ${g.h.ab} ${sg(g.ms)} (${ml(g.ho)}). Total ${g.tot}. Moneyline ${g.a.ab} ${ml(g.aml)}, ${g.h.ab} ${ml(g.hml)}. ${g.open?`First posted at ${g.h.ab} ${g.open}.`:''}</dd>
 <dt>Models</dt><dd>Average ${by(g,g.mod.avg)}, top five ${by(g,g.mod.top)}. ${g.mod.tv.map(x=>x[0]+': '+by(g,x[1])).join('. ')}.${g.mod.nf!=null?` nfelo: ${by(g,g.mod.nf)}.`:''} The full group typically differs by ${g.mod.sd} points.</dd>
@@ -509,7 +502,7 @@ const boardRecord=()=>Rules.record(D.games.filter(g=>g.card).map(g=>({state:stan
 function leans(){const L=D.games.filter(g=>g.card).sort((a,b)=>+shutAt(a)-+shutAt(b)||Date.parse(a.t)-Date.parse(b.t)),r=boardRecord();
 return `<p class="mu">Sides the board likes. They aren't your picks unless you take them.${r.won+r.lost+r.push?` So far the board is <b class="nw">${wlp(r)}</b>.`:''}</p>${take()}<ul class="sl lean">${L.map(leanLine).join('')}</ul>`}
 function leanLine(g){const t=leanOf(g),s=shutAt(g)&&standing(g,t),p=myPick(g),score=s&&!g.off;
-const note=[score?`${g.a.ab} ${s.a}, ${g.h.ab} ${s.h}${s.end?'':`, ${clock(s)}`}`:`${where(g,t)}, ${shutAt(g)&&!g.off?'started, no score yet':short(g.t)}`,shutAt(g)?'':`${pc(bookCover(g,t))} to cover`,switched(g)&&`switched ${switched(g)}`,p&&(p.side==t?'your pick too':`you have ${p.side}`)].filter(Boolean).join(', ');
+const note=[score?`${g.a.ab} ${s.a}, ${g.h.ab} ${s.h}${s.end?'':`, ${clock(s)}`}`:`${where(g,t)}, ${shutAt(g)&&!g.off?'started, no score yet':short(g.t)}`,shutAt(g)?'':`${pc(bookCover(g,t))} to cover`,booksTurned(g)&&`books like ${booksTurned(g)} now`,p&&(p.side==t?'your pick too':`you have ${p.side}`)].filter(Boolean).join(', ');
 return `<li class="li" data-d="l${g.id}" style="${tone(t)}"><button class="who2" data-jump="${g.id}">${disc(team(g,t))}<span class="tx"><b>${E(team(g,t).nm)} <span class="wide">${line(g,t)}</span></b><small>${E(note)}</small>${s?resultMark(g,s):''}</span><b class="un">${Parts.count(g.card.u)}</b></button></li>`}
 // When a figure is from: the sportsbook lines are fixed, and an exchange price only needs a time once it stops being live.
 const bookAt=g=>g.bt&&!shutAt(g)&&fresh(g.bt)?'':stampET(g.bt||D.stamp);
@@ -564,7 +557,7 @@ ${ask([...done])}${SORTS.map(([o,n,t])=>group(o,n,t,done.filter(x=>x.outcome==o)
 // The season: every week in weeks/index.json from the same season, added up. Earlier weeks load the first time you look.
 let span='week',past=null,pastBad=false;
 const totals=(games,d,live)=>{const L=entries(games,d,live).filter(x=>x.stage=='graded'&&x.state!='void'),J=L.filter(x=>x.good!=null);
-const card=games.filter(g=>g.card&&!g.off).map(g=>{const s=shutAt(g)&&(live[g.id]?.end?live[g.id]:finalOf(d,g)),side=sideOf(g,leanOf(g,d));return{units:g.card.u,state:s?Rules.grade({side,number:Rules.numberFor(side,g.cs)},{home:s.h,away:s.a,final:true}).state:null}});
+const card=games.filter(g=>g.card&&!g.off).map(g=>{const s=shutAt(g)&&(live[g.id]?.end?live[g.id]:finalOf(d,g)),side=sideOf(g,leanOf(g));return{units:g.card.u,state:s?Rules.grade({side,number:Rules.numberFor(side,g.cs)},{home:s.h,away:s.a,final:true}).state:null}});
 return{L,you:L.map(x=>({state:x.state,units:x.p.units})),card,judged:J.length,good:J.filter(x=>x.good).length}};
 async function loadPast(){pastBad=false;try{const L=[];for(const id of WEEKS.filter(i=>i!=WEEK.id)){const w=await file(`weeks/${id}.json`);if(w.season==WEEK.season)L.push({id,w,state:saved(id),d:{}})}
 for(const x of L){x.state.watch(d=>x.d=d);const need=x.w.games.filter(g=>shutAt(g)&&!g.off&&(g.card||readPick(x.d,g))&&!finalOf(x.d,g)),got={};if(!need.length)continue;
@@ -701,7 +694,7 @@ function openWeek(id,w){for(const g of w.games){g.mk0=g.mk;for(const k of['note'
 WEEK={...w,id};D={stamp:w.linesAt,games:w.games};M={stamp:w.polymarketAt,base:w.polymarketBase,g:w.history};X=w.markets;KS=w.kalshi||{};KX_AT=w.kalshiAt;HOME=w.bookTeams;C=w.colors;
 for(const i in KS)KQ[X[i].k.w]=KS[i][0],X[i].k.c.forEach((c,j)=>KQ[c[1]]=KS[i][j+1]);
 Object.assign(N.kx,KQ);document.title=$('h1').textContent=`WCFL ${w.title} board`;pi={state:saved(id)};
-let first=true;pi.state.watch(s=>{P=s||{};seenLeans();if(first){first=false;arrive()}else draw()});Sync.start(opened,draw);setInterval(draw,60000);poll();setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw();poll()})}
+let first=true;pi.state.watch(s=>{P=s||{};if(first){first=false;arrive()}else draw()});Sync.start(opened,draw);setInterval(draw,60000);poll();setInterval(poll,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw();poll()})}
 // Opens the last week in weeks/index.json. ?week= opens an earlier one.
 const file=async u=>{const r=await fetch(u,{cache:'no-cache',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error(String(r.status));return r.json()};
 async function start(){put('#list','<p class="mu" role="status">Loading the games\u2026</p>');let id,w;

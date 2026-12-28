@@ -17,8 +17,8 @@ const Sync = (() => {
         if (same(was[key], now[key])) continue;
         const there = theirs[week]?.[key];
         if (!base && there !== undefined) continue;
-        // Two kickoff prices or two switched leans for one game: the later look is the right one.
-        if (/^(kick|lean):/.test(key) && there?.at > now[key]?.at) continue;
+        // Two kickoff prices for one game: the later look is the right one.
+        if (key.startsWith('kick:') && there?.at > now[key]?.at) continue;
         if (now[key] === undefined) delete out[week]?.[key];
         else (out[week] ??= {})[key] = now[key];
       }

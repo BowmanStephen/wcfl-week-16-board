@@ -27,7 +27,7 @@ All, NFL and College show the same list, narrowed. Playing comes first, then upc
 | State | What you see | Can go to |
 |---|---|---|
 | The board's lean | "Lean", the side and its chance to cover | Your side, or closed at kickoff |
-| A lean that switched | The new side, with where it switched from and when once the game is open | The same as any lean |
+| A lean the books turned on | The same side at its worse chance, and "books like" the other side in Leans and once the game is open | The same as any lean |
 | Your side, with the board | "Your" and the side | Lean if you remove it, against the board if you switch, closed at kickoff |
 | Your side, against the board | Your side, and "board leans" the other | The same |
 | Your number, frozen | The number you took it at, and where Splash is now if it moved | Closed at kickoff |
@@ -40,10 +40,6 @@ Any game can also be open or shut, and more than one can be open. An open game k
 - **Take a side.** Goes to My picks with today's number, at the board's units if it's the lean and one unit if not. Tapping it again removes it. Tapping the other side switches, and takes that side's number.
 - **Open a game.** The address becomes that game's link, so Back and refresh return to it.
 - **Follow a link.** If the filter in the link no longer holds that game, it opens in All. A link to a game that isn't there opens the usual start page.
-- **Lines move.** Prices change in place. If the sportsbooks put the board's side clearly under even, its lean switches. A pick you took stays where it is. A game doesn't change places while you're touching the list.
+- **Lines move.** Prices change in place. A lean never changes sides. If the sportsbooks put it clearly under even, the board says which side they like. A pick you took stays where it is too. A game doesn't change places while you're touching the list.
 - **A feed stops.** The last price stays, with its time. Markets names a split only when both exchanges have a price.
 - **Kickoff.** The game leaves Edges and Markets. One you have open on Edges stays where it is, closed, until you close it or leave. In the other filters it moves up to Playing.
-
-## Not settled
-
-- **What a lean does when the market turns.** Switching sides was picked so the work could go on, and the owner hasn't confirmed it. The rule is `leanAfter` in `rules.js`. The others were to stay with a warning, or to drop off.
