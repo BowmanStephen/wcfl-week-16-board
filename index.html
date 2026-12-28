@@ -317,7 +317,9 @@ g.p=g.side==g.h.ab?h:1-h}
 // The board's lean: the side on its card, or the week file's side for the other games. It's the side the board is graded on.
 const leanOf=g=>g.card?g.card.s:g.side;
 // The side the sportsbooks like instead, once that's clear, for a game that's still open.
-const booksTurned=g=>!g.off&&!shutAt(g)&&Rules.turned(bookCover(g,leanOf(g)))?opp(g,leanOf(g)).ab:'';
+const booksTurned=g=>!g.off&&!shutAt(g)&&Rules.turned?.(bookCover(g,leanOf(g)))?opp(g,leanOf(g)).ab:'';
+// For a browser that still has the watch.js from before leans stayed put, which asks this. Its rules.js has no `turned` either.
+Object.assign(window,{switched:()=>''});
 let booksAsked=0;
 async function pollBooks(){if(Date.now()-booksAsked<6e4)return;booksAsked=Date.now();
 await Promise.allSettled([['nfl','NFL'],['ncaaf','CFB']].map(async([path,lg])=>{const open=D.games.filter(g=>g.lg==lg&&!shutAt(g));if(!open.length)return;
@@ -480,7 +482,7 @@ const own=shut&&pk?Parts.tile({small:true,name:team(g,pk).nm,number:num(pk),note
 const row=`<button class="row" data-open="${g.id}" aria-expanded="${on}" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}${off?', '+off.toLowerCase():st?`, ${st.a} to ${st.h}, ${st.state=='old'?'':ft+' '}${st.word}`:''}, details"><span>${line1?`<b class="v">${st&&!off?`${g.a.ab} ${st.a}, ${g.h.ab} ${st.h}`:`${g.a.ab} at ${g.h.ab}`}</b>`:left}</span>${cp&&!on&&!done?`<span class="tg">${cp}</span>`:''}<span class="rt">${right}</span></button>`;
 const head=`<article class="${shut?'shut':''}${line1?' line1':''}" id="g${g.id}" tabindex="-1" aria-label="${E(g.a.nm)} at ${E(g.h.nm)}">${row}${line1?'':(own||`<div class="two">${side(g.a,g.h.ab)}${side(g.h)}</div>`)+proof(g)}`;
 if(!on)return head+'</article>';
-return head+`<div class="body" data-d="${g.id}-body"><div class="top"><span><b>${tm(g.t)}</b>, ${E(g.bowl||g.ven)}${off?`, <b>${off}</b>`:shut?st?`, <b class="v">${clock(st)}</b>`:', closed':''}</span><span>${cp?`<b>${cp}</b>${booksTurned(g)&&`, books like ${booksTurned(g)} now`} `:''}<button class="cl" data-copy="${g.id}">Copy link</button></span></div>
+return head+`<div class="body" data-d="${g.id}-body"><div class="top"><span><b>${tm(g.t)}</b>, ${E(g.bowl||g.ven)}${off?`, <b>${off}</b>`:shut?st?`, <b class="v">${clock(st)}</b>`:', closed':''}</span><span>${cp?`<b>${cp}</b>`:''}${booksTurned(g)&&`${cp?', b':'B'}ooks like ${booksTurned(g)} now`} <button class="cl" data-copy="${g.id}">Copy link</button></span></div>
 ${shut?'':gapLine(g)}${off?`<p class="mu">${off}, so any pick on it is void. It isn't a win or a loss, and the units stay used.</p>`:shut?playing(g,st,split)+kickLine(g):`<div class="gm"><div>${split}</div>${read(g)}</div>`}
 ${shut?'':`<p class="note">${E(g.note)}</p>${meta}`}${gameNews(g)}${shut?`<details data-d="${g.id}-was"><summary>How it looked before kickoff</summary><div style="padding-bottom:18px">${gapLine(g)}${read(g)}<p class="note">${E(g.note)}</p>${meta}</div></details>`:''}<details data-d="${g.id}-pm"><summary>Polymarket, for and against</summary>${pmPanel(g)}</details><details data-d="${g.id}"><summary>Injuries, models, form and calls</summary><p class="mu" style="margin-bottom:14px">Everything here is from ${stampET(noteTime(g))}.</p>${modelLanes(g)}<dl>
 <dt>Injuries</dt><dd>${E(g.inj)}</dd>
