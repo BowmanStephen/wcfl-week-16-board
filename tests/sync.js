@@ -89,6 +89,7 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   await tab.page.evaluate(k => { location.hash = 'sync=' + k }, KEY);
   await tab.page.waitForFunction(() => typeof Sync != 'undefined' && Sync.state == 'on', null, { timeout: 5000 }).catch(() => {});
   ok('the link works in a tab where the board is already open', /ATL/.test(await tab.picks()) && !await tab.page.evaluate(() => location.hash), await tab.picks());
+  ok('and says so, as it does in a new tab', /Shared between your devices, last synced/.test(await tab.page.innerText('#list')), await tab.page.innerText('#list'));
 
   const other = await device();
   await other.open('#sync=' + 'w'.repeat(43)); await other.state('refused');
