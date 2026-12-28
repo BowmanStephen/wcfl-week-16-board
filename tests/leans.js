@@ -36,6 +36,7 @@ const CASES = {
   async 'a game with no units on it keeps its lean too'(b) {
     await b.go('nfl'); await turn(b, { DEN: -3 }); const t = await b.text(`#g${id('BUF')} .row`);
     ok('still Bills, far under even', /Lean BUF ([1-3]\d|4[0-8])\.\d%/.test(t), t);
+    await b.tap(`#g${id('BUF')} .row`); ok('and it says the books like Broncos', /Books like DEN now/.test(await b.text(`#g${id('BUF')} .top`)), await b.text(`#g${id('BUF')} .top`));
   },
   async 'taking every lean after two turned takes the sides it shows'(b) {
     await turn(b, { ...TURNED, KC: 6.5 }); await b.go('lean'); await b.tap('[data-take]');
