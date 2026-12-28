@@ -99,11 +99,15 @@ const Sync = (() => {
     setInterval(() => { if (!document.hidden) run() }, EVERY);
     document.addEventListener('visibilitychange', () => { if (!document.hidden || dirty()) run() });
   };
-  const link = /^#sync=([\w-]{32,})$/.exec(location.hash);
-  if (link) {
-    history.replaceState(null, '', location.pathname + location.search); // so the key isn't left in the address bar
+  // Keeps the key from a private link, and takes it out of the address bar. True if there was one.
+  S.take = () => {
+    const link = /^#sync=([\w-]{32,})$/.exec(location.hash);
+    if (!link) return false;
+    history.replaceState(null, '', location.pathname + location.search);
     try { localStorage.setItem(KEY, link[1]); S.state = 'waiting'; S.linked = true } catch {} // eslint-disable-line no-restricted-syntax -- Review then says these picks are only on this device
-  }
+    return true;
+  };
+  S.take();
   return S;
 })();
 if (typeof module != 'undefined') module.exports = Sync;

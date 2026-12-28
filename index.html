@@ -689,7 +689,8 @@ function visit(v,g){gone=linked=null;keep();try{history.pushState(null,'',addres
 function pin(g){try{history.replaceState({y:Math.round(scrollY),open:[...openGames]},'',address(f,g))}catch{}}
 function arrive(){clearTimeout(saving);f='card';linked=null;const l=takeLink()?null:readLink(),was=history.state;took=null;if(was?.open){openGames.clear();for(const i of was.open)openGames.add(i)}if(l?.g)openGames.add(l.g.id);f=l?.v||(Sync.linked?'review':'card');draw(); // a private link shows its answer on Review
 const a=l?.g&&$('#g'+l.g.id);if(was?.y!=null)scrollTo(0,was.y);else if(a){a.scrollIntoView();a.focus({preventScroll:true})}else scrollTo(0,0)}
-addEventListener('popstate',()=>{if(!D)return;const w=new URLSearchParams(location.search).get('week');if(w&&w!=WEEK.id)location.reload();else arrive()});
+// A private link opened where the board is already open only changes what follows #, so the page has to load again to use it.
+addEventListener('popstate',()=>{if(Sync.take())return location.reload();if(!D)return;const w=new URLSearchParams(location.search).get('week');if(w&&w!=WEEK.id)location.reload();else arrive()});
 async function copyText(t){t=t.replaceAll('−','-');let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
 // Blocked both ways: show the text, so there is still something to copy.
 if(!ok){const d=$('#paste'),x=d.querySelector('textarea');x.value=t;d.showModal();x.focus();x.select()}$('#said').textContent=ok?'Copied':'';return ok}

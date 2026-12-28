@@ -84,6 +84,12 @@ const ok = (name, right, got) => { if (!right) failed++; console.log(right ? 'ok
   await phone.pass(10 * 60e3);
   ok('nothing changing means nothing written', file.writes == writes, [writes, file.writes]);
 
+  const tab = await device();
+  await tab.open();
+  await tab.page.evaluate(k => { location.hash = 'sync=' + k }, KEY);
+  await tab.page.waitForFunction(() => typeof Sync != 'undefined' && Sync.state == 'on', null, { timeout: 5000 }).catch(() => {});
+  ok('the link works in a tab where the board is already open', /ATL/.test(await tab.picks()) && !await tab.page.evaluate(() => location.hash), await tab.picks());
+
   const other = await device();
   await other.open('#sync=' + 'w'.repeat(43)); await other.state('refused');
   ok('a wrong link says so', /link isn't right/.test(await other.page.innerText('#list')));
