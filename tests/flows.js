@@ -54,8 +54,8 @@ const MAPS = {
       ['What works', { now: THURSDAY, view: 'how' }, /Take numbers the market has left behind/],
     ],
     "One game's states": [
-      ["The board's lean", { now: THURSDAY, view: 'nfl', at: g('CAR') }, /Lean CAR [\d.]+% to cover/],
-      ['A lean that switched', { now: THURSDAY, view: 'nfl', feeds: { home: { PIT: -3 } }, tap: g('CAR'), at: `#g${id('CAR')}` }, /Lean: PIT \+2\.5, 2 units, switched from CAR Thu/],
+      ["The board's lean", { now: THURSDAY, view: 'nfl', at: g('CAR') }, /Lean CAR [\d.]+% to cover/, 'A lean the books turned on'],
+      ['A lean the books turned on', { now: THURSDAY, view: 'nfl', feeds: { home: { PIT: -3 } }, tap: g('CAR'), at: `#g${id('CAR')}` }, /Lean: CAR −2\.5, 2 units, books like PIT now/],
       ['Your side, with the board', { now: THURSDAY, view: 'nfl', save: pick('CAR', 1), at: g('CAR') }, /Your CAR [\d.]+% to cover/, 'Your number, frozen'],
       ['Your side, against the board', { now: THURSDAY, view: 'nfl', save: pick('PIT', 1), at: g('CAR') }, /Your PIT [\d.]+%, board leans CAR/],
       ['Your number, frozen', { now: THURSDAY, view: 'nfl', save: entry('CAR', 1), files: moved, tap: g('CAR'), at: `#g${id('CAR')}` }, /Panthers −2\.5, market .*Splash has moved to −3\.5/],
