@@ -106,7 +106,7 @@ function myPicks() {
   const link = linked ? `<p class="al" data-d="linked" role="status"><b>${linked.says}</b>${linked.was ? '<button data-x="unlink">Undo</button>' : ''}</p>` : '';
   // Review has nothing to say about this week until a pick is settled, but earlier weeks still add up.
   const look = L.some(x => x.stage == 'graded') ? '<button class="lk" data-f="review" data-look="week">Review the week</button>' : WEEKS.length > 1 ? '<button class="lk" data-f="review" data-look="season">See your season</button>' : '';
-  if (!L.length) return `${link}${undo}<div class="none"><h2>No picks here</h2><p class="mu">The picks you've put in on Splash show here, with how each one is doing.</p></div>${look ? `<p class="foot">${look}</p>` : ''}`;
+  if (!L.length) return `${link}${undo}<div class="none"><h2>No picks here</h2><p class="mu">The picks you've put in on Splash show here, with how each one is doing.</p>${noPicks[Sync.state] ? `<p class="mu" data-d="why">${noPicks[Sync.state]}</p>` : ''}</div>${look ? `<p class="foot">${look}</p>` : ''}`;
   return `${link}${summary(L)}${undo}${list('Playing', L.filter(x => x.stage == 'live'))}${list('Open', L.filter(x => x.stage == 'open'))}${list('Settled', L.filter(x => x.stage == 'graded').reverse())}${look ? `
 <p class="foot">${look}</p>` : ''}`;
 }
