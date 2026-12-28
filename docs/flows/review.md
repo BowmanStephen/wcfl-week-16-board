@@ -31,6 +31,8 @@ The week looked back on, and the season. The words are in [GLOSSARY.md](../../GL
 
 ## Season
 
+Weeks from before the board come from Splash. They're saved with your picks, never in the repo, as `wcfl-week-splash-<season>`: `was:<week>` lists `{game, side, number, units, state}`. They count in your record and units, and add a table of how each size has done. A week with its own file counts from that file instead.
+
 | State | What you see | Your one main action | What moves it on |
 |---|---|---|---|
 | Season, loading | "Loading the season" | Wait | Earlier weeks arrive or fail |

@@ -1,5 +1,6 @@
 // Kickoff prices and the Review page, with made-up prices, scores and entries.
 // Run: node tests/review.js            add a folder to save screenshots there
+const Rules = require('../rules.js');
 const { chromium } = require('playwright');
 const { HOST, serve, go, settle } = require('./serve.js');
 const week = require('../weeks/16.json');
@@ -181,6 +182,22 @@ const numberOf = team => { const g = game[id[team]]; return team == g.h.ab ? g.c
     const { page } = await board(browser, late, losing);
     await go(page, 'review'); await page.click('[data-span=season]'); await page.waitForSelector('.ssn');
     ok('the first week is a season of one', await page.locator('.ssn').last().locator('tbody tr').count() == 1);
+    // Weeks from before the board, copied from Splash. A week that has its own file, and an entry that makes no sense, are left out.
+    const old = (side, number, units, state) => ({ game: 'Visitors at Hosts', side, number, units, state });
+    await page.evaluate(s => localStorage.setItem('wcfl-week-splash-2026', s), JSON.stringify({
+      'was:9': [old('Hosts', 2.5, 1, 'won'), old('Visitors', -9.5, 2, 'lost')], 'was:14': [old('Hosts', 2.5, 3, 'won'), old('Visitors', -3, 1, 'push'), old('Visitors', -3, 'lots', 'won'), null],
+      'was:16': [old('Hosts', 2.5, 5, 'won')], 'was:x': [], other: 'text',
+    }));
+    const alone = Rules.record(await page.evaluate(() => weeksNow().at(-1).t.you));
+    await page.reload(); await page.waitForSelector('#nav button');
+    await go(page, 'review'); await page.click('[data-span=season]'); await page.waitForSelector('[data-d=sizes]');
+    const rows = await page.$$eval('.ssn tbody tr', rows => rows.map(r => [...r.children].map(c => c.innerText).join(' | ')));
+    ok('weeks from Splash count in your record and units', rows[0].startsWith(`You | ${alone.won + 2}-${alone.lost + 1}-${alone.push + 1} | ${alone.units + 4} |`), [alone, rows]);
+    ok("the board's record says when it starts", rows[1].startsWith('The board, since Week 16 |'), rows[1]);
+    ok('each size has its record', rows.includes('3 units | 1-1 | 3 of 6'), rows);
+    ok('the old weeks come first, in order', rows.at(-3) == '9 | 1-1 | 1 | None | Not kept' && rows.at(-2) == '14 | 1-0-1 | 3 | None | Not kept' && rows.at(-1).startsWith('16 | '), rows);
+    ok('they copy out too', await page.evaluate(() => /^Week 9: 1-1, 1 unit won\.\n {2}Hosts \+2\.5, 1 unit: won \(Visitors at Hosts\)/.test(history1())), await page.evaluate(() => history1()));
+    ok('and nothing scrolls sideways', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.context().close();
   }
 
