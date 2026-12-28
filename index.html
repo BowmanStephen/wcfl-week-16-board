@@ -317,9 +317,7 @@ g.p=g.side==g.h.ab?h:1-h}
 // The board's lean: the side on its card, or the week file's side for the other games. It's the side the board is graded on.
 const leanOf=g=>g.card?g.card.s:g.side;
 // The side the sportsbooks like instead, once that's clear, for a game that's still open.
-const booksTurned=g=>!g.off&&!shutAt(g)&&Rules.turned?.(bookCover(g,leanOf(g)))?opp(g,leanOf(g)).ab:'';
-// For a browser that still has the watch.js from before leans stayed put, which asks this. Its rules.js has no `turned` either.
-Object.assign(window,{switched:()=>''});
+const booksTurned=g=>!g.off&&!shutAt(g)&&Rules.turned(bookCover(g,leanOf(g)))?opp(g,leanOf(g)).ab:'';
 let booksAsked=0;
 async function pollBooks(){if(Date.now()-booksAsked<6e4)return;booksAsked=Date.now();
 await Promise.allSettled([['nfl','NFL'],['ncaaf','CFB']].map(async([path,lg])=>{const open=D.games.filter(g=>g.lg==lg&&!shutAt(g));if(!open.length)return;
